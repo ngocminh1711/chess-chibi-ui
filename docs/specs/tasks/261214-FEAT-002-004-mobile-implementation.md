@@ -10,7 +10,7 @@ status: In Progress
 created: 2026-12-14
 updated: 2026-12-14
 estimated_effort: 28-42 hours
-origin_commit: uninitialized
+origin_commit: 05af91cf88b991bce8304b02bd9b51c6869515ca
 ---
 
 # FEAT-002–004: Mobile implementation tasks
