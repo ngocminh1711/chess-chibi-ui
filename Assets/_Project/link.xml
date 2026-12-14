@@ -1,0 +1,4 @@
+<linker>
+  <assembly fullname="ChibiRealms.Infrastructure"><type fullname="ChibiRealms.Infrastructure.MatchSnapshot" preserve="all"/></assembly>
+  <assembly fullname="ChibiRealms.Domain"><type fullname="ChibiRealms.Domain.Move" preserve="all"/><type fullname="ChibiRealms.Domain.Square" preserve="all"/></assembly>
+</linker>

@@ -1,0 +1,12 @@
+{
+  "name": "ChibiRealms.App",
+  "rootNamespace": "ChibiRealms.App",
+  "references": [
+    "ChibiRealms.Core",
+    "ChibiRealms.Domain",
+    "ChibiRealms.Application",
+    "ChibiRealms.Infrastructure",
+    "ChibiRealms.Presentation",
+    "ChibiRealms.Features"
+  ]
+}

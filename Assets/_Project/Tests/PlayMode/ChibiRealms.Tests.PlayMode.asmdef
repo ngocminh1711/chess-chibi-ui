@@ -1,0 +1,16 @@
+{
+  "name": "ChibiRealms.Tests.PlayMode",
+  "rootNamespace": "ChibiRealms.Tests.PlayMode",
+  "references": [
+    "ChibiRealms.Core",
+    "ChibiRealms.Domain",
+    "ChibiRealms.Application",
+    "ChibiRealms.Infrastructure",
+    "ChibiRealms.Presentation",
+    "ChibiRealms.Features"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "autoReferenced": false
+}

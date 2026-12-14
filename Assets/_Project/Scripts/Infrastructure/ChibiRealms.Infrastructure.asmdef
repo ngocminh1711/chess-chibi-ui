@@ -1,0 +1,10 @@
+{
+  "name": "ChibiRealms.Infrastructure",
+  "rootNamespace": "ChibiRealms.Infrastructure",
+  "references": [
+    "ChibiRealms.Core",
+    "ChibiRealms.Domain",
+    "ChibiRealms.Application",
+    "SocketIOUnityAssembly"
+  ]
+}

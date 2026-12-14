@@ -1,0 +1,8 @@
+{
+  "name": "ChibiRealms.Domain",
+  "rootNamespace": "ChibiRealms.Domain",
+  "references": [
+    "ChibiRealms.Core"
+  ],
+  "noEngineReferences": true
+}

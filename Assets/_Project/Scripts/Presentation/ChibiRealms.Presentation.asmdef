@@ -1,0 +1,9 @@
+{
+  "name": "ChibiRealms.Presentation",
+  "rootNamespace": "ChibiRealms.Presentation",
+  "references": [
+    "ChibiRealms.Core",
+    "ChibiRealms.Domain",
+    "ChibiRealms.Application"
+  ]
+}
