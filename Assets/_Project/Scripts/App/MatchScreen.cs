@@ -53,6 +53,19 @@ public sealed class MatchScreen : MonoBehaviour
     private readonly HashSet<int> targets=new HashSet<int>();
     private readonly System.Random random = new System.Random();
     private BoardSceneRenderer boardScene;
+    private void Awake()
+    {
+        // The board uses a render texture. Keep a display camera for the menu and IMGUI.
+        if (Camera.main != null) return;
+        var display = new GameObject("Game display camera");
+        display.transform.SetParent(transform, false);
+        display.tag = "MainCamera";
+        var camera = display.AddComponent<Camera>();
+        camera.clearFlags = CameraClearFlags.SolidColor;
+        camera.backgroundColor = new Color(.12f, .09f, .07f);
+        camera.cullingMask = 0;
+        camera.depth = -100;
+    }
     private void NewBoard()
     {
         board = new Board(eastern);
