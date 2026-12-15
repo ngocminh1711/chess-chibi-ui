@@ -16,3 +16,9 @@ Cài Android Build Support (SDK, NDK, OpenJDK) và iOS Build Support cho đúng 
 Android xuất APK ARM64 vào Builds/Android. iOS xuất project vào Builds/iOS. Mở Unity-iPhone.xcodeproj trên macOS, chọn development team và thiết bị trong Xcode để ký và chạy.
 
 Để chạy smoke test hai client trong Editor với một database thử nghiệm, đặt CHIBI_SMOKE_ORIGIN=http://127.0.0.1:3000 rồi chạy PlayMode test TC_FEAT_004_US2_TwoGuestsCommitAndFinish. Localhost và 127.0.0.1 cung cấp hai vùng lưu guest độc lập trong cùng Editor.
+
+## Xem hiệu ứng bắt quân
+
+Trong menu chọn **Capture effects: Full**, mở ván và thực hiện một nước bắt hợp lệ. Sân khấu 3D xuất hiện ngắn với hai quân. Nhấn **Skip** để đóng. Nút Capture effects trong trận chuyển qua Reduced và Off. Có thể chọn Two players để tự tạo tình huống bắt quân.
+
+APK đã build trước ngày 2026-12-15 có quân 3D nhưng chưa chứa cinematic mới. Để cài phiên bản có hiệu ứng, build lại theo lệnh Android ở trên.

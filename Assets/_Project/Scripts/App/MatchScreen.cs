@@ -3,6 +3,7 @@ using System.Linq;
 using System.Collections.Generic;
 using ChibiRealms.Domain;
 using ChibiRealms.Infrastructure;
+using ChibiRealms.Presentation.Combat;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 
@@ -20,6 +21,27 @@ public sealed class MatchScreen : MonoBehaviour
     private long w, b, start, server;
     private float received, nextSync, think, renewAt;
     private bool renewing;
+    private bool hasSnapshot;
+    private CaptureCinematic cinematic;
+    private CaptureEffectsMode effects;
+    private const string EffectsKey = "presentation.capture.mode";
+    private void Awake()
+    {
+        effects = (CaptureEffectsMode)Mathf.Clamp(PlayerPrefs.GetInt(EffectsKey, 0), 0, 2);
+    }
+    private void CycleEffects()
+    {
+        effects = (CaptureEffectsMode)(((int)effects + 1) % 3);
+        PlayerPrefs.SetInt(EffectsKey, (int)effects);
+        PlayerPrefs.Save();
+        if (effects != CaptureEffectsMode.Full) cinematic?.Stop();
+    }
+    private void PresentCapture(bool capture, CaptureMoment moment)
+    {
+        if (!capture || effects == CaptureEffectsMode.Off) return;
+        if (cinematic == null) cinematic = new CaptureCinematic();
+        cinematic.Play(moment, effects);
+    }
     private const string SaveKey = "casual.offline.v1";
     private void SaveOffline()
     {
@@ -57,6 +79,8 @@ public sealed class MatchScreen : MonoBehaviour
     {
         board = new Board(eastern);
         seq = 0;
+        hasSnapshot = false;
+        cinematic?.Stop();
         selected = -1;
         promote = null;
         result = "";
@@ -104,18 +128,35 @@ public sealed class MatchScreen : MonoBehaviour
         if(version!=seq || board.Eastern!=(data.gameType=="xiangqi") || start==0){
         var replay = new Board(data.gameType == "xiangqi");
         var history = data.moves;
-        foreach (var m in history)
+        if (history == null)
+        {
+            status = "Board sync failed";
+            return;
+        }
+        bool showLatest = hasSnapshot && board.Eastern == replay.Eastern &&
+                          version == seq + 1 && history.Count == version;
+        bool capture = false;
+        CaptureMoment moment = default;
+        for (int i = 0; i < history.Count; i++)
+        {
+            var m = history[i];
+            if (showLatest && i == history.Count - 1)
+                capture = CaptureMoment.TryDescribe(replay, m, out moment);
             if (!replay.Play(m))
             {
                 status = "Board sync failed";
                 return;
             }
+        }
+        bool advanced = version > seq;
         board = replay;
 
         moves.Clear();
         moves.AddRange(history);
         selected=-1;promote=null;seq = version;
+        if (advanced) PresentCapture(showLatest && capture, moment);
         }
+        hasSnapshot = true;
         myFirst=data.whiteAccountId==online.Account;
         w = data.clockWhiteMs;
         b = data.clockBlackMs;
@@ -140,6 +181,9 @@ public sealed class MatchScreen : MonoBehaviour
         board = null;
         boardScene?.Dispose();
         boardScene = null;
+        cinematic?.Dispose();
+        cinematic = null;
+        hasSnapshot = false;
         selected = -1;
         promote = null;
         status = "";
@@ -147,6 +191,7 @@ public sealed class MatchScreen : MonoBehaviour
     private void OnDestroy() => Leave();
     private void Update()
     {
+        cinematic?.Tick();
         if (board == null)
             return;
         if (online != null)
@@ -175,12 +220,17 @@ public sealed class MatchScreen : MonoBehaviour
     {
         if (online != null)
             online.Play(m, seq);
-        else if (board.Play(m))
+        else
         {
-            moves.Add(m);
-            seq++;
-            SaveOffline();
-            think = Time.unscaledTime + .4f;
+            bool capture = CaptureMoment.TryDescribe(board, m, out var moment);
+            if (board.Play(m))
+            {
+                PresentCapture(capture, moment);
+                moves.Add(m);
+                seq++;
+                SaveOffline();
+                think = Time.unscaledTime + .4f;
+            }
         }
         selected = -1;
         promote = null;
@@ -242,6 +292,8 @@ public sealed class MatchScreen : MonoBehaviour
             if (GUI.Button(new Rect(12, 402, 416, 54), "Find casual opponent"))
                 EnterOnline();
             GUI.Label(new Rect(12, 472, 416, 80), status);
+            if (GUI.Button(new Rect(12, 560, 230, 38), "Capture effects: " + effects))
+                CycleEffects();
             return;
         }
         GUI.Label(new Rect(12, 46, 416, 30),
@@ -261,6 +313,17 @@ public sealed class MatchScreen : MonoBehaviour
                 if (GUI.Button(rect, GUIContent.none, GUIStyle.none))
                     Tap(file, rank);
             }
+        if (cinematic != null && cinematic.IsPlaying)
+        {
+            if (cinematic.IsFull)
+            {
+                GUI.Label(new Rect(16, 158, 408, 24), "Capture");
+                cinematic.Draw(new Rect(16, 182, 408, 214));
+            }
+            else GUI.Box(new Rect(150, 80, 140, 24), "Capture");
+            if (GUI.Button(new Rect(278, 560, 150, 28), "Skip"))
+                cinematic.Stop();
+        }
         GUI.backgroundColor = Color.white;
         if (promote.HasValue)
         {
@@ -287,6 +350,8 @@ public sealed class MatchScreen : MonoBehaviour
                 Leave();
             }
             GUI.Label(new Rect(215, 600, 210, 28), "Moves played   " + seq);
+            if (GUI.Button(new Rect(12, 638, 230, 27), "Capture effects: " + effects))
+                CycleEffects();
         }
     }
 }

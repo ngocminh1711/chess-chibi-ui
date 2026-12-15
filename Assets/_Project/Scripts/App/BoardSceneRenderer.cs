@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using ChibiRealms.Domain;
+using ChibiRealms.Presentation.Combat;
 using UnityEngine;
 
 namespace ChibiRealms.App
@@ -11,7 +12,6 @@ namespace ChibiRealms.App
         private readonly GameObject root;
         private readonly Camera camera;
         private readonly RenderTexture target;
-        private readonly Dictionary<string, GameObject> prefabs = new Dictionary<string, GameObject>();
         private readonly List<Material> ownedMaterials = new List<Material>();
         private GameObject[] pieces, markers;
         private char[] shown;
@@ -19,20 +19,6 @@ namespace ChibiRealms.App
         private bool eastern, flipped, initialized;
         private int width, height;
         private Material selectedMaterial, targetMaterial;
-        private static readonly Dictionary<char, string> Chess = Names("KQRBNP",
-            new[] { "king", "queen", "rook", "bishop", "knight", "pawn" }, "chess-", "white-");
-        private static readonly Dictionary<char, string> Xiangqi = Names("KRHEACS",
-            new[] { "general", "chariot", "horse", "elephant", "advisor", "cannon", "soldier" }, "xiangqi-", "red-");
-        private static Dictionary<char, string> Names(string codes, string[] roles, string prefix, string first)
-        {
-            var names = new Dictionary<char, string>();
-            for (int i = 0; i < codes.Length; i++)
-            {
-                names[codes[i]] = prefix + first + roles[i];
-                names[char.ToLowerInvariant(codes[i])] = prefix + "black-" + roles[i];
-            }
-            return names;
-        }
 
         public BoardSceneRenderer()
         {
@@ -199,20 +185,12 @@ namespace ChibiRealms.App
                     if (pieces[i] != null) Object.Destroy(pieces[i]);
                     pieces[i] = null;
                     shown[i] = piece;
-                    var names = eastern ? Xiangqi : Chess;
-                    if (names.TryGetValue(piece, out var name))
+                    var prefab = ChibiModels.Load(piece, eastern);
+                    if (prefab != null)
                     {
-                        if (!prefabs.TryGetValue(name, out var prefab))
-                        {
-                            prefab = Resources.Load<GameObject>("Models/" + name);
-                            prefabs[name] = prefab;
-                        }
-                        if (prefab != null)
-                        {
-                            pieces[i] = Object.Instantiate(prefab, boardRoot.transform);
-                            pieces[i].transform.localPosition = Position(f,r) + Vector3.up*.025f;
-                            SetLayer(pieces[i]);
-                        }
+                        pieces[i] = Object.Instantiate(prefab, boardRoot.transform);
+                        pieces[i].transform.localPosition = Position(f,r) + Vector3.up*.025f;
+                        SetLayer(pieces[i]);
                     }
                 }
                 bool mark = selected == i || (selected >= 0 && targets.Contains(i));
