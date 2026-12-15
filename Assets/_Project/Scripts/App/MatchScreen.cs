@@ -55,15 +55,51 @@ public sealed class MatchScreen : MonoBehaviour
         var prior=GUI.matrix;GUIUtility.RotateAroundPivot(Vector2.SignedAngle(Vector2.right,b-a),a);
         GUI.color=color;GUI.DrawTexture(new Rect(a.x,a.y,(b-a).magnitude,2),Texture2D.whiteTexture);GUI.color=Color.white;GUI.matrix=prior;
     }
-    private void EasternGrid(float cell){
-        Vector2 P(int x,int y)=>new Vector2(12+(x+.5f)*cell,110+(y+.5f)*cell);
-        var ink=new Color(.70f,.52f,.30f);
+    private void EasternGrid(float cell, float left, float top){
+        Vector2 P(int x,int y)=>new Vector2(left+(x+.5f)*cell,top+(y+.5f)*cell);
+        var ink=new Color(.36f,.23f,.12f);
         for(int r=0;r<10;r++)Line(P(0,r),P(8,r),ink);
         for(int f=0;f<9;f++){Line(P(f,0),P(f,4),ink);Line(P(f,5),P(f,9),ink);}
         Line(P(0,4),P(0,5),ink);Line(P(8,4),P(8,5),ink);
         foreach(int r in new[]{0,7}){Line(P(3,r),P(5,r+2),ink);Line(P(5,r),P(3,r+2),ink);}
     }
     private readonly System.Random random = new System.Random();
+    private readonly Dictionary<string, Texture2D> art = new Dictionary<string, Texture2D>();
+    private static readonly string[] ChessRoles = { "king", "queen", "rook", "bishop", "knight", "pawn" };
+    private static readonly string[] XiangqiRoles = { "general", "chariot", "horse", "elephant", "advisor", "cannon", "soldier" };
+    private static readonly Dictionary<char, string> ChessArt = BuildPieceArt(false, "KQRBNP", ChessRoles);
+    private static readonly Dictionary<char, string> XiangqiArt = BuildPieceArt(true, "KRHEACS", XiangqiRoles);
+    private Texture2D Art(string name)
+    {
+        if (!art.TryGetValue(name, out var texture))
+        {
+            texture = Resources.Load<Texture2D>("Art/" + name);
+            art[name] = texture;
+        }
+        return texture;
+    }
+    private static void Tint(Rect rect, Color color)
+    {
+        var previous = GUI.color;
+        GUI.color = color;
+        GUI.DrawTexture(rect, Texture2D.whiteTexture);
+        GUI.color = previous;
+    }
+    private static Dictionary<char, string> BuildPieceArt(bool east, string codes, string[] roles)
+    {
+        var names = new Dictionary<char, string>();
+        string prefix = east ? "xiangqi-" : "chess-";
+        for (int i = 0; i < codes.Length; i++)
+        {
+            names[codes[i]] = prefix + (east ? "red-" : "white-") + roles[i];
+            names[char.ToLowerInvariant(codes[i])] = prefix + "black-" + roles[i];
+        }
+        return names;
+    }
+    private static string PieceArt(char piece, bool east)
+    {
+        return (east ? XiangqiArt : ChessArt).TryGetValue(piece, out var name) ? name : null;
+    }
     private static string NameOf(char c, bool east)
     {
         const string chess = "KQRBNP", xiang = "KRAEHCS";
@@ -268,22 +304,40 @@ public sealed class MatchScreen : MonoBehaviour
                                                      " to move" + (board.Check ? " · Check" : "")));
         if (online != null && online.HasMatch)
             GUI.Label(new Rect(12, 76, 416, 25), Clock(w, board.First) + "   /   " + Clock(b, !board.First));
-        float size = 416f / board.Width;
-        if(board.Eastern)EasternGrid(size);
+        var surface = Art(board.Eastern ? "board-xiangqi" : "board-chess");
+        if (surface != null)
+            GUI.DrawTexture(new Rect(8, 101, 424, board.Eastern ? 458 : 424), surface);
+        float size = board.Eastern ? 42f : 49.5f;
+        float left = board.Eastern ? 31f : 22f;
+        float top = board.Eastern ? 120f : 115f;
+        if (board.Eastern) EasternGrid(size, left, top);
         for (int rank = 0; rank < board.Height; rank++)
             for (int file = 0; file < board.Width; file++)
             {
                 int displayRank = (online != null && !myFirst) ? rank : board.Height - 1 - rank;
                 int displayFile = (online != null && !myFirst) ? board.Width - 1 - file : file;
-                var rect = new Rect(12 + displayFile * size, 110 + displayRank * size, size - 1, size - 1);
-                GUI.backgroundColor = selected == rank * board.Width + file ? Color.yellow
-                                      : (rank + file) % 2 == 0              ? new Color(.65f, .76f, .8f)
-                                                                            : new Color(.9f, .76f, .55f);
-                bool target=selected>=0&&targets.Contains(rank*board.Width+file);
-                string label=NameOf(board.At(file,rank),board.Eastern);
-                if(target)label=label==""?"·":"× "+label;
-                if(board.Eastern && label!="" )rect=new Rect(rect.x+3,rect.y+3,rect.width-6,rect.height-6);
-                if (GUI.Button(rect,label,board.Eastern&&label==""?GUIStyle.none:GUI.skin.button))
+                var rect = new Rect(left + displayFile * size, top + displayRank * size, size, size);
+                if (!board.Eastern)
+                    Tint(rect, (rank + file) % 2 == 0
+                        ? new Color(.35f, .18f, .08f, .55f) : new Color(1f, .87f, .62f, .35f));
+                int square = rank * board.Width + file;
+                if (selected == square)
+                    Tint(rect, new Color(1f, .8f, .15f, .42f));
+                if (selected >= 0 && targets.Contains(square))
+                    Tint(new Rect(rect.x + size * .38f, rect.y + size * .38f, size * .24f, size * .24f),
+                        new Color(.15f, .65f, .35f, .65f));
+                char piece = board.At(file, rank);
+                string asset = PieceArt(piece, board.Eastern);
+                if (asset != null)
+                {
+                    var texture = Art(asset);
+                    if (texture != null)
+                        GUI.DrawTexture(new Rect(rect.x + 1, rect.y + 1, size - 2, size - 2),
+                            texture, ScaleMode.ScaleToFit, true);
+                    else
+                        GUI.Label(rect, NameOf(piece, board.Eastern));
+                }
+                if (GUI.Button(rect, GUIContent.none, GUIStyle.none))
                     Tap(file, rank);
             }
         GUI.backgroundColor = Color.white;
