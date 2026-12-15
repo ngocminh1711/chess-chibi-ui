@@ -7,11 +7,14 @@ namespace ChibiRealms.Presentation.Combat
     {
         public readonly char Attacker, Defender;
         public readonly bool Eastern;
-        public CaptureMoment(char attacker, char defender, bool eastern)
+        public readonly string AttackerCosmeticId, DefenderCosmeticId;
+        public CaptureMoment(char attacker, char defender, bool eastern, string attackerCosmeticId = null, string defenderCosmeticId = null)
         {
             Attacker = attacker;
             Defender = defender;
             Eastern = eastern;
+            AttackerCosmeticId = attackerCosmeticId;
+            DefenderCosmeticId = defenderCosmeticId;
         }
 
         public static bool TryDescribe(Board before, Move move, out CaptureMoment moment)

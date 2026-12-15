@@ -7,14 +7,17 @@ namespace ChibiRealms.Presentation.Combat
     public sealed class CaptureCinematic : System.IDisposable
     {
         private const int StageLayer = 29;
-        private const float FullDuration = 1.15f, ReducedDuration = .20f;
-        private GameObject stage, attacker, defender;
+        private const float ReducedDuration = .20f;
+        private GameObject stage, attacker, defender, authoredScene, defeatEffect;
         private Camera camera;
         private RenderTexture texture;
         private readonly List<Material> materials = new List<Material>();
         private readonly List<GameObject> sparks = new List<GameObject>();
         private float started, duration;
         private bool full, active;
+        private CaptureStyle attackStyle, defendStyle;
+        private CaptureStyleCatalog catalog;
+        private Material sparkMaterial;
         public bool IsPlaying => active;
         public bool IsFull => full;
 
@@ -78,9 +81,10 @@ namespace ChibiRealms.Presentation.Combat
             var floor = MaterialFor(Color.white, Resources.Load<Texture2D>("Art/board-" + (eastern ? "xiangqi" : "chess")));
             Shape(PrimitiveType.Cube, new Vector3(0,-.13f,0), new Vector3(5.6f,.15f,3.3f), trim);
             Shape(PrimitiveType.Cube, new Vector3(0,-.045f,0), new Vector3(5.45f,.07f,3.15f), floor);
+            sparkMaterial = MaterialFor(Color.white);
             for (int i=0;i<12;i++)
             {
-                var spark = Shape(PrimitiveType.Cube, Vector3.zero, Vector3.one, trim);
+                var spark = Shape(PrimitiveType.Cube, Vector3.zero, Vector3.one, sparkMaterial);
                 sparks.Add(spark);
                 spark.SetActive(false);
             }
@@ -91,6 +95,9 @@ namespace ChibiRealms.Presentation.Combat
             Stop();
             if (mode == CaptureEffectsMode.Off) return;
             full = mode == CaptureEffectsMode.Full;
+            if (catalog == null) catalog = Resources.Load<CaptureStyleCatalog>("Combat/CaptureStyles");
+            attackStyle = Resolve(moment.Eastern, moment.Attacker, moment.AttackerCosmeticId);
+            defendStyle = Resolve(moment.Eastern, moment.Defender, moment.DefenderCosmeticId);
             if (full)
             {
                 var a = ChibiModels.Load(moment.Attacker, moment.Eastern);
@@ -103,18 +110,38 @@ namespace ChibiRealms.Presentation.Combat
                     if (stage == null) { BuildStage(moment.Eastern); stageEastern = moment.Eastern; }
                     stage.SetActive(true);
                     camera.enabled = true;
-                    attacker = Object.Instantiate(a, stage.transform);
-                    defender = Object.Instantiate(d, stage.transform);
-                    SetLayer(attacker);
-                    SetLayer(defender);
+                    if (attackStyle.cinematicPrefab != null)
+                    {
+                        authoredScene = Object.Instantiate(attackStyle.cinematicPrefab, stage.transform);
+                        SetLayer(authoredScene);
+                    }
+                    else
+                    {
+                        attacker = ChibiModels.Create(moment.Attacker, moment.Eastern, stage.transform);
+                        defender = ChibiModels.Create(moment.Defender, moment.Eastern, stage.transform);
+                        SetLayer(attacker);
+                        SetLayer(defender);
+                    }
+                    if (authoredScene == null && defendStyle.defeatEffectPrefab != null)
+                    {
+                        defeatEffect = Object.Instantiate(defendStyle.defeatEffectPrefab, stage.transform);
+                        SetLayer(defeatEffect);
+                        defeatEffect.SetActive(false);
+                    }
                 }
             }
-            duration = full ? FullDuration : ReducedDuration;
+            duration = full ? Mathf.Clamp(attackStyle.duration, .5f, 1.5f) : ReducedDuration;
             started = Time.unscaledTime;
             active = true;
             Tick();
         }
         private bool stageEastern;
+
+        private CaptureStyle Resolve(bool eastern, char piece, string cosmeticId)
+        {
+            return (catalog != null ? catalog.Find(eastern, piece, cosmeticId) ??
+                catalog.Find(eastern, piece, null) : null) ?? CaptureStyleCatalog.Default(eastern, piece);
+        }
 
         public void Tick()
         {
@@ -122,23 +149,55 @@ namespace ChibiRealms.Presentation.Combat
             float t = Mathf.Clamp01((Time.unscaledTime - started) / duration);
             if (t >= 1) { Stop(); return; }
             if (!full) return;
-            // Two hops and a final burst, with gentle recoil on each contact.
+            if (authoredScene != null) return;
             float first = Mathf.Sin(Mathf.PI * Mathf.Clamp01((t-.12f)/.40f));
             float second = Mathf.Sin(Mathf.PI * Mathf.Clamp01((t-.48f)/.40f));
             float finish = Mathf.SmoothStep(0, 1, Mathf.Clamp01((t-.72f)/.26f));
             float reach = Mathf.Max(first, second);
-            float hop = first*.34f + second*.48f;
+            float hop = (first*.7f + second) * attackStyle.lift;
             float bob = Mathf.Sin(t * Mathf.PI * 4) * .035f * (1-t);
+            float lateral = 0, twist = 0;
+            switch (attackStyle.motion)
+            {
+                case CaptureMotion.Rush: hop *= .12f; twist = -18 * reach; break;
+                case CaptureMotion.Spin: twist = 360 * Mathf.SmoothStep(0, 1, t); break;
+                case CaptureMotion.Arc: hop *= 1.5f; twist = 22 * reach; break;
+                case CaptureMotion.Zigzag: lateral = Mathf.Sin(t * Mathf.PI * 8) * reach * .32f; break;
+                case CaptureMotion.Blink: hop *= .2f; reach = finish > 0 ? 1 : 0; break;
+                case CaptureMotion.Pulse: hop *= .3f; twist = 8 * reach; break;
+            }
             attacker.transform.localPosition = new Vector3(
-                -1.35f + reach*1.07f + finish*.35f, hop + Mathf.Abs(bob), 0);
-            attacker.transform.localRotation = Quaternion.Euler(0,-30, -20*hop + 8*finish);
+                -1.35f + reach*1.07f + finish*.35f, hop + Mathf.Abs(bob), lateral);
+            attacker.transform.localRotation = Quaternion.Euler(0,-30 + twist, -20*hop + 8*finish);
             attacker.transform.localScale = Vector3.one * 1.55f;
             defender.transform.localPosition = new Vector3(
                 1.35f - reach*1.07f + finish*.48f, first*.08f + finish*.16f, 0);
-            defender.transform.localRotation = Quaternion.Euler(0,30, first*12 - finish*20);
-            defender.transform.localScale = Vector3.one * (1.55f * (1-finish*.82f));
+            float recoil = first * 12 - finish * 20;
+            float vanish = finish;
+            switch (defendStyle.motion)
+            {
+                case CaptureMotion.Spin: recoil += finish * 180; break;
+                case CaptureMotion.Rush: recoil -= finish * 35; break;
+                case CaptureMotion.Arc:
+                    defender.transform.localPosition += Vector3.up * finish * .35f; break;
+                case CaptureMotion.Zigzag:
+                    defender.transform.localPosition += Vector3.forward * Mathf.Sin(finish * Mathf.PI * 3) * .2f; break;
+                case CaptureMotion.Blink: vanish = Mathf.SmoothStep(0, 1, Mathf.Clamp01((t - .8f) / .12f)); break;
+                case CaptureMotion.Pulse: recoil *= .5f; break;
+            }
+            defender.transform.localRotation = Quaternion.Euler(0,30, recoil);
+            defender.transform.localScale = Vector3.one * (1.55f * (1-vanish*.82f));
             camera.orthographicSize = 1.35f - reach*.06f;
+            if (defeatEffect != null)
+            {
+                if (!defeatEffect.activeSelf && finish > 0)
+                {
+                    defeatEffect.transform.localPosition = defender.transform.localPosition + Vector3.up * .7f;
+                    defeatEffect.SetActive(true);
+                }
+            }
             float burst = t < .49f ? Mathf.Clamp01((t-.31f)/.18f) : Mathf.Clamp01((t-.67f)/.32f);
+            sparkMaterial.color = t > .72f ? defendStyle.color : attackStyle.color;
             for (int i=0;i<sparks.Count;i++)
             {
                 var spark = sparks[i];
@@ -146,8 +205,17 @@ namespace ChibiRealms.Presentation.Combat
                 if (spark.activeSelf != visible) spark.SetActive(visible);
                 if (!visible) continue;
                 float angle = i * Mathf.PI * 2 / sparks.Count;
+                float x = Mathf.Cos(angle), y = Mathf.Sin(angle);
+                switch (t > .72f ? defendStyle.burst : attackStyle.burst)
+                {
+                    case BurstPattern.Fan: y *= .55f; x = Mathf.Abs(x); break;
+                    case BurstPattern.Column: x *= .22f; break;
+                    case BurstPattern.Cross: x = Mathf.Round(x * 2) * .5f; y = Mathf.Round(y * 2) * .5f; break;
+                    case BurstPattern.Spiral:
+                        x = Mathf.Cos(angle + burst * 4); y = Mathf.Sin(angle + burst * 4); break;
+                }
                 spark.transform.localPosition = new Vector3(
-                    Mathf.Cos(angle)*burst*.82f, .95f + Mathf.Sin(angle)*burst*.67f, -.32f);
+                    x*burst*.82f, .95f + y*burst*.67f, -.32f);
                 spark.transform.localRotation = Quaternion.Euler(0,0, i*30 + 45);
                 spark.transform.localScale = Vector3.one * (.12f * (1-burst));
             }
@@ -157,13 +225,16 @@ namespace ChibiRealms.Presentation.Combat
         {
             if (!active) return;
             if (full && texture != null) GUI.DrawTexture(rect, texture, ScaleMode.StretchToFill);
-            else GUI.Label(rect, "Capture");
+            else GUI.Box(new Rect(rect.x + rect.width * .3f, rect.y, rect.width * .4f, 32), "Capture");
         }
         public void Stop()
         {
             active = false;
+            foreach (var spark in sparks) if (spark != null) spark.SetActive(false);
             if (attacker != null) { attacker.SetActive(false); Object.Destroy(attacker); attacker = null; }
             if (defender != null) { defender.SetActive(false); Object.Destroy(defender); defender = null; }
+            if (authoredScene != null) { authoredScene.SetActive(false); Object.Destroy(authoredScene); authoredScene = null; }
+            if (defeatEffect != null) { defeatEffect.SetActive(false); Object.Destroy(defeatEffect); defeatEffect = null; }
             if (camera != null) camera.enabled = false;
             if (stage != null) stage.SetActive(false);
         }

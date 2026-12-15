@@ -188,7 +188,7 @@ namespace ChibiRealms.App
                     var prefab = ChibiModels.Load(piece, eastern);
                     if (prefab != null)
                     {
-                        pieces[i] = Object.Instantiate(prefab, boardRoot.transform);
+                        pieces[i] = ChibiModels.Create(piece, eastern, boardRoot.transform);
                         pieces[i].transform.localPosition = Position(f,r) + Vector3.up*.025f;
                         pieces[i].transform.localScale = Vector3.one * .74f;
                         SetLayer(pieces[i]);

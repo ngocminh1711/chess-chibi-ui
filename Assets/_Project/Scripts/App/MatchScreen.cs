@@ -3,6 +3,7 @@ using System.Linq;
 using System.Collections.Generic;
 using ChibiRealms.Domain;
 using ChibiRealms.Infrastructure;
+using ChibiRealms.Presentation.Combat;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 
@@ -53,6 +54,8 @@ public sealed class MatchScreen : MonoBehaviour
     private readonly HashSet<int> targets=new HashSet<int>();
     private readonly System.Random random = new System.Random();
     private BoardSceneRenderer boardScene;
+    private CaptureCinematic capture;
+    private CaptureEffectsMode effectsMode = CaptureEffectsMode.Full;
     private void Awake()
     {
         // The board uses a render texture. Keep a display camera for the menu and IMGUI.
@@ -68,12 +71,14 @@ public sealed class MatchScreen : MonoBehaviour
     }
     private void NewBoard()
     {
+        capture?.Stop();
         board = new Board(eastern);
         seq = 0;
         selected = -1;
         promote = null;
         result = "";
         status = "";
+        start = 0;
         moves.Clear();
     }
     private async void EnterOnline(bool resume = false)
@@ -117,17 +122,27 @@ public sealed class MatchScreen : MonoBehaviour
         if(version!=seq || board.Eastern!=(data.gameType=="xiangqi") || start==0){
         var replay = new Board(data.gameType == "xiangqi");
         var history = data.moves;
+        CaptureMoment moment = default;
+        bool showCapture = start > 0 && board.Eastern == replay.Eastern &&
+            version == seq + 1 && history != null && history.Count == version;
+        int index = 0;
         foreach (var m in history)
+        {
+            if (showCapture && index == history.Count - 1)
+                showCapture = CaptureMoment.TryDescribe(replay, m, out moment);
             if (!replay.Play(m))
             {
                 status = "Board sync failed";
                 return;
             }
+            index++;
+        }
         board = replay;
 
         moves.Clear();
         moves.AddRange(history);
         selected=-1;promote=null;seq = version;
+        if (showCapture) PlayCapture(moment);
         }
         myFirst=data.whiteAccountId==online.Account;
         w = data.clockWhiteMs;
@@ -153,6 +168,8 @@ public sealed class MatchScreen : MonoBehaviour
         board = null;
         boardScene?.Dispose();
         boardScene = null;
+        capture?.Dispose();
+        capture = null;
         selected = -1;
         promote = null;
         status = "";
@@ -160,6 +177,7 @@ public sealed class MatchScreen : MonoBehaviour
     private void OnDestroy() => Leave();
     private void Update()
     {
+        capture?.Tick();
         if (board == null)
             return;
         if (online != null)
@@ -188,15 +206,26 @@ public sealed class MatchScreen : MonoBehaviour
     {
         if (online != null)
             online.Play(m, seq);
-        else if (board.Play(m))
+        else
         {
-            moves.Add(m);
-            seq++;
-            SaveOffline();
-            think = Time.unscaledTime + .4f;
+            bool isCapture = CaptureMoment.TryDescribe(board, m, out var moment);
+            if (board.Play(m))
+            {
+                moves.Add(m);
+                seq++;
+                SaveOffline();
+                think = Time.unscaledTime + .4f;
+                if (isCapture) PlayCapture(moment);
+            }
         }
         selected = -1;
         promote = null;
+    }
+    private void PlayCapture(CaptureMoment moment)
+    {
+        if (effectsMode == CaptureEffectsMode.Off) return;
+        if (capture == null) capture = new CaptureCinematic();
+        capture.Play(moment, effectsMode);
     }
     private void Tap(int x, int y)
     {
@@ -267,7 +296,14 @@ public sealed class MatchScreen : MonoBehaviour
         if (boardScene == null) boardScene = new BoardSceneRenderer();
         boardScene.Sync(board, online != null && !myFirst, selected, targets);
         GUI.DrawTexture(new Rect(8, 101, 424, 458), boardScene.Texture, ScaleMode.StretchToFill);
-        for (int rank = 0; rank < board.Height; rank++)
+        var overlay = new Rect(16, 215, 408, 214);
+        bool overCapture = capture != null && capture.IsPlaying && capture.IsFull && overlay.Contains(Event.current.mousePosition);
+        if (capture != null && capture.IsPlaying)
+        {
+            capture.Draw(capture.IsFull ? overlay : new Rect(16, 110, 408, 32));
+            if (capture.IsFull && GUI.Button(new Rect(340, 218, 80, 30), "Skip")) capture.Stop();
+        }
+        for (int rank = 0; rank < board.Height && !overCapture; rank++)
             for (int file = 0; file < board.Width; file++)
             {
                 var rect = boardScene.HitRect(rank * board.Width + file);
@@ -300,6 +336,13 @@ public sealed class MatchScreen : MonoBehaviour
                 Leave();
             }
             GUI.Label(new Rect(215, 600, 210, 28), "Moves played   " + seq);
+        }
+        int mode = GUI.SelectionGrid(new Rect(12, 638, 416, 26), (int)effectsMode,
+            new[] { "Full effects", "Reduced", "Off" }, 3);
+        if (mode != (int)effectsMode)
+        {
+            effectsMode = (CaptureEffectsMode)mode;
+            capture?.Stop();
         }
     }
 }
