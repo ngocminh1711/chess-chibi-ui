@@ -45,7 +45,7 @@ namespace ChibiRealms.App
             var light = lightObject.AddComponent<Light>();
             light.type = LightType.Directional;
             light.color = new Color(1f, .91f, .78f);
-            light.intensity = 1.25f;
+            light.intensity = .85f;
             light.cullingMask = 1 << Layer;
             lightObject.transform.rotation = Quaternion.Euler(50, -35, 0);
             selectedMaterial = MaterialFor(new Color(1f, .70f, .10f));
@@ -190,6 +190,7 @@ namespace ChibiRealms.App
                     {
                         pieces[i] = Object.Instantiate(prefab, boardRoot.transform);
                         pieces[i].transform.localPosition = Position(f,r) + Vector3.up*.025f;
+                        pieces[i].transform.localScale = Vector3.one * .74f;
                         SetLayer(pieces[i]);
                     }
                 }
