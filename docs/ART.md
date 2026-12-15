@@ -1,7 +1,7 @@
 # Art demo trong trận
 
-Thư mục `Assets/_Project/Resources/Art/` chứa 26 ảnh quân chibi 2D và hai nền bàn cờ. Bộ cờ vua có sáu loại quân cho mỗi bên trắng và đen. Bộ cờ tướng có bảy loại cho mỗi bên đỏ và đen.
+Thư mục `Assets/_Project/Resources/Models/` chứa 26 prefab quân chibi 3D. Bộ cờ vua có sáu loại quân cho mỗi bên trắng và đen. Bộ cờ tướng có bảy loại cho mỗi bên đỏ và đen.
 
-`MatchScreen` tải ảnh theo tên quân và phe. Lưới cờ vua và đường giao điểm cờ tướng được vẽ bằng mã để giữ đúng tọa độ luật chơi. Nếu thiếu ảnh quân, màn hình hiển thị ký hiệu chữ.
+`BoardSceneRenderer` tải prefab theo tên quân và phe, dựng bàn và chiếu cảnh 3D vào màn hình trận. Lưới và giao điểm được dựng theo tọa độ luật chơi. Hai ảnh nền bàn nằm trong `Resources/Art/`.
 
-Ảnh được tạo cho bản demo bằng AI. Bộ này chưa có mô hình 3D, hoạt ảnh đánh nhau hay phim khi bắt quân. Có thể thay PNG cùng tên và giữ tệp `.meta` tương ứng.
+Mesh và vật liệu có thể chỉnh sửa trong `Assets/_Project/ArtSource/`. Dùng menu **Chibi Realms → Bake chibi models** để tạo lại prefab từ mã `Editor/ChibiModelBaker.cs`. Ảnh 2D ban đầu được giữ ở `ArtSource/Concept2D/` để tham khảo. Quân 3D hiện là bản demo tạo từ hình khối, chưa có rig hay hoạt ảnh giao chiến.
