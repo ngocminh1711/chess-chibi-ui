@@ -1,0 +1,21 @@
+fileFormatVersion: 2
+guid: 9f784aaca1f44be789dfcdc937dd1830
+ModelImporter:
+  serializedVersion: 24300
+  materials:
+    materialImportMode: 0
+  animations:
+    legacyGenerateAnimations: 4
+    resampleCurves: 1
+    optimizeGameObjects: 0
+    animationCompression: 1
+    animationRotationError: 0.1
+    animationPositionError: 0.1
+    animationScaleError: 0.1
+    clipAnimations: []
+  meshes:
+    globalScale: 1
+    useFileScale: 1
+    maxBonesPerVertex: 4
+  importAnimation: 1
+  animationType: 1

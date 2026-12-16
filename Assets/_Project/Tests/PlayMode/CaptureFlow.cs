@@ -54,20 +54,14 @@ namespace ChibiRealms.Tests
                 Assert.IsNotNull(animation);
                 var attacker = (GameObject)animation.GetType().GetField("attacker", Private).GetValue(animation);
                 Assert.IsNotNull(attacker);
-                Assert.Greater(attacker.GetComponentsInChildren<MeshFilter>().Length, 0);
-                bool textured = false;
-                var details = new System.Text.StringBuilder();
-                var expectedMaterial = Resources.Load<Material>("Models/TripoSR/chess-white-king/king-white");
-                var expectedModel = Resources.Load<GameObject>("Models/TripoSR/chess-white-king/mesh");
-                details.Append("resource material=").Append(expectedMaterial).Append(", model=").Append(expectedModel);
-                if (expectedMaterial != null) details.Append(", texture=").Append(expectedMaterial.mainTexture);
-                foreach (var renderer in attacker.GetComponentsInChildren<Renderer>())
-                {
-                    details.Append("; renderer=").Append(renderer.name).Append(", material=").Append(renderer.sharedMaterial);
-                    if (renderer.sharedMaterial != null && renderer.sharedMaterial == expectedMaterial)
-                        textured = renderer.sharedMaterial.mainTexture != null;
-                }
-                Assert.IsTrue(textured, "White king must use the TripoSR textured material. " + details);
+                var skin = attacker.GetComponentInChildren<SkinnedMeshRenderer>();
+                Assert.IsNotNull(skin, "White king must use the rigged Tripo model");
+                Assert.IsNotNull(attacker.GetComponent<ChessRig>());
+                Assert.Greater(skin.bones.Length, 0);
+                var texture = Resources.Load<Texture2D>(
+                    "Models/Tripo/chess-white-king/king_character_3d_model_basecolor");
+                Assert.IsNotNull(texture);
+                Assert.AreSame(texture, skin.sharedMaterial.mainTexture);
                 scene.CancelCapture();
                 Assert.IsFalse(scene.IsCapturePlaying);
                 Assert.AreEqual('K', board.At(3, 2), "Skipping must preserve the committed board");

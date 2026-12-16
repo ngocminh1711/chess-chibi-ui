@@ -124,12 +124,13 @@ public sealed partial class MatchScreen : MonoBehaviour
         var history = data.moves;
         CaptureMoment moment = default;
         Move captureMove = default;
-        bool showCapture = start > 0 && board.Eastern == replay.Eastern &&
+        bool showMove = start > 0 && board.Eastern == replay.Eastern &&
             version == seq + 1 && history != null && history.Count == version;
+        bool showCapture = false;
         int index = 0;
         foreach (var m in history)
         {
-            if (showCapture && index == history.Count - 1)
+            if (showMove && index == history.Count - 1)
             {
                 captureMove = m;
                 showCapture = CaptureMoment.TryDescribe(replay, m, out moment);
@@ -148,6 +149,7 @@ public sealed partial class MatchScreen : MonoBehaviour
         selected=-1;promote=null;seq = version;
         boardScene?.CancelCapture();
         if (showCapture) boardScene?.PlayCapture(captureMove, moment, effectsMode);
+        else if (showMove) boardScene?.PlayMove(captureMove, effectsMode);
         }
         myFirst=data.whiteAccountId==online.Account;
         w = data.clockWhiteMs;
@@ -180,7 +182,7 @@ public sealed partial class MatchScreen : MonoBehaviour
     private void OnDestroy() => Leave();
     private void Update()
     {
-        boardScene?.TickCapture();
+        boardScene?.TickCapture(effectsMode);
         if (board == null)
             return;
         if (online != null)
@@ -198,7 +200,8 @@ public sealed partial class MatchScreen : MonoBehaviour
             }
             return;
         }
-        if (computer && !board.First && board.Outcome == null && Time.unscaledTime >= think)
+        if (computer && !board.First && board.Outcome == null && Time.unscaledTime >= think &&
+            boardScene?.IsMovePlaying != true)
         {
             var legal = board.Moves().ToList();
             if (legal.Count > 0)
@@ -220,6 +223,7 @@ public sealed partial class MatchScreen : MonoBehaviour
                 think = Time.unscaledTime + .4f;
                 boardScene?.CancelCapture();
                 if (isCapture) boardScene?.PlayCapture(m, moment, effectsMode);
+                else boardScene?.PlayMove(m, effectsMode);
             }
         }
         selected = -1;
@@ -294,30 +298,49 @@ public sealed partial class MatchScreen : MonoBehaviour
     {
         bool live = online != null && online.HasMatch && result == "";
         var side = board.First ? (board.Eastern ? "Đỏ" : "Trắng") : "Đen";
+        if (boardScene == null) boardScene = new BoardSceneRenderer();
+        boardScene.Sync(board,online != null && !myFirst,selected,targets);
+        var layout = GUI.matrix;
+        if (!board.Eastern) GUI.matrix = layout * Matrix4x4.TRS(new Vector3(0,72,0),Quaternion.identity,new Vector3(.8f,.8f,1));
         Frame(new Rect(15,78,284,564),Ink);
-        Frame(new Rect(981,78,284,564),Ink);
         Caption(new Rect(23,101,268,55),board.Eastern ? "CỜ TƯỚNG" : "CỜ VUA",30,Cream);
-        if (cards != null)
+        if (!board.Eastern && selected >= 0)
+        {
+            var portrait = boardScene.Portrait(board.At(selected%8,selected/8));
+            if (portrait != null) GUI.DrawTexture(new Rect(38,151,238,198),portrait);
+        }
+        else if (cards != null)
             GUI.DrawTextureWithTexCoords(new Rect(32,174,250,125),cards,
                 new Rect(0,board.Eastern ? .003f : .503f,1,.494f));
-        Caption(new Rect(28,319,258,70),online != null ? "PHÒNG THƯỜNG" :
+        Caption(new Rect(28,341,258,56),online != null ? "PHÒNG THƯỜNG" :
             computer ? "ĐẤU VỚI MÁY" : "HAI NGƯỜI",22,Gold);
         Caption(new Rect(28,388,258,118),result != "" ? result : status != "" ? status :
             board.Outcome ?? ("Lượt " + side + (board.Check ? " · Chiếu" : "")),24,Cream);
         Caption(new Rect(28,516,258,65),"Số nước đi  ·  " + seq,20,Gem);
-        if (boardScene == null) boardScene = new BoardSceneRenderer();
-        boardScene.Sync(board,online != null && !myFirst,selected,targets);
-        var area = new Rect(320,14,640,640*458f/424);
+        GUI.matrix = layout;
+        var area = board.Eastern ? new Rect(320,14,640,640*458f/424) : new Rect(246,52,788,615.625f);
+        bool pinching = !board.Eastern && GUI.enabled && boardScene.ZoomInput(area);
         GUI.DrawTexture(area,boardScene.Texture,ScaleMode.StretchToFill);
-        if (!promote.HasValue)
+        if (!promote.HasValue && !pinching)
             for (int rank=0; rank<board.Height; rank++)
                 for (int file=0; file<board.Width; file++)
                 {
                     var hit = boardScene.HitRect(rank*board.Width+file);
-                    float s = area.width/424;
-                    var cell = new Rect(area.x+(hit.x-8)*s,area.y+(hit.y-101)*s,hit.width*s,hit.height*s);
+                    var cell = Rect.MinMaxRect(area.x+Mathf.Clamp01((hit.xMin-8)/424)*area.width,
+                        area.y+Mathf.Clamp01((hit.yMin-101)/458)*area.height,
+                        area.x+Mathf.Clamp01((hit.xMax-8)/424)*area.width,
+                        area.y+Mathf.Clamp01((hit.yMax-101)/458)*area.height);
+                    if (cell.width <= 0 || cell.height <= 0) continue;
                     if (GUI.Button(cell,GUIContent.none,GUIStyle.none)) Tap(file,rank);
                 }
+        if (!board.Eastern)
+        {
+            if (Button(new Rect(1046,594,60,60),"−",Blue)) boardScene.ZoomAt(boardScene.Zoom-.25f,Vector2.one*.5f);
+            if (Button(new Rect(1112,594,86,60),"1×",Blue)) boardScene.ZoomAt(1,Vector2.one*.5f);
+            if (Button(new Rect(1204,594,60,60),"+",Blue)) boardScene.ZoomAt(boardScene.Zoom+.25f,Vector2.one*.5f);
+            GUI.matrix = layout * Matrix4x4.TRS(new Vector3(256,72,0),Quaternion.identity,new Vector3(.8f,.8f,1));
+        }
+        Frame(new Rect(981,78,284,564),Ink);
         if (promote.HasValue)
         {
             Caption(new Rect(990,115,266,65),"PHONG CẤP",26,Cream);
