@@ -7,12 +7,15 @@ namespace ChibiRealms.Presentation.Combat
     {
         public readonly char Attacker, Defender;
         public readonly bool Eastern;
+        public readonly Square DefenderSquare;
         public readonly string AttackerCosmeticId, DefenderCosmeticId;
-        public CaptureMoment(char attacker, char defender, bool eastern, string attackerCosmeticId = null, string defenderCosmeticId = null)
+        public CaptureMoment(char attacker, char defender, bool eastern, Square defenderSquare,
+            string attackerCosmeticId = null, string defenderCosmeticId = null)
         {
             Attacker = attacker;
             Defender = defender;
             Eastern = eastern;
+            DefenderSquare = defenderSquare;
             AttackerCosmeticId = attackerCosmeticId;
             DefenderCosmeticId = defenderCosmeticId;
         }
@@ -26,13 +29,17 @@ namespace ChibiRealms.Presentation.Combat
                 move.to.rank < 0 || move.to.rank >= before.Height) return false;
             char attacker = before.At(move.from.file, move.from.rank);
             char defender = before.At(move.to.file, move.to.rank);
+            Square defenderSquare = move.to;
             // A legal diagonal pawn move to an empty square is en passant.
             if (!before.Eastern && char.ToUpperInvariant(attacker) == 'P' &&
                 move.from.file != move.to.file && defender == '.')
-                defender = before.At(move.to.file, move.from.rank);
+            {
+                defenderSquare = new Square(move.to.file, move.from.rank);
+                defender = before.At(defenderSquare.file, defenderSquare.rank);
+            }
             if (attacker == '.' || defender == '.' || char.IsUpper(attacker) == char.IsUpper(defender))
                 return false;
-            moment = new CaptureMoment(attacker, defender, before.Eastern);
+            moment = new CaptureMoment(attacker, defender, before.Eastern, defenderSquare);
             return true;
         }
     }

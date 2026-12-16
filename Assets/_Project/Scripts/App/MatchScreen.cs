@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace ChibiRealms.App
 {
-public sealed class MatchScreen : MonoBehaviour
+public sealed partial class MatchScreen : MonoBehaviour
 {
     private Board board;
     private CasualClient online;
@@ -54,7 +54,6 @@ public sealed class MatchScreen : MonoBehaviour
     private readonly HashSet<int> targets=new HashSet<int>();
     private readonly System.Random random = new System.Random();
     private BoardSceneRenderer boardScene;
-    private CaptureCinematic capture;
     private CaptureEffectsMode effectsMode = CaptureEffectsMode.Full;
     private void Awake()
     {
@@ -71,8 +70,9 @@ public sealed class MatchScreen : MonoBehaviour
     }
     private void NewBoard()
     {
-        capture?.Stop();
+        boardScene?.CancelCapture();
         board = new Board(eastern);
+        targets.Clear();
         seq = 0;
         selected = -1;
         promote = null;
@@ -123,13 +123,17 @@ public sealed class MatchScreen : MonoBehaviour
         var replay = new Board(data.gameType == "xiangqi");
         var history = data.moves;
         CaptureMoment moment = default;
+        Move captureMove = default;
         bool showCapture = start > 0 && board.Eastern == replay.Eastern &&
             version == seq + 1 && history != null && history.Count == version;
         int index = 0;
         foreach (var m in history)
         {
             if (showCapture && index == history.Count - 1)
+            {
+                captureMove = m;
                 showCapture = CaptureMoment.TryDescribe(replay, m, out moment);
+            }
             if (!replay.Play(m))
             {
                 status = "Board sync failed";
@@ -142,7 +146,8 @@ public sealed class MatchScreen : MonoBehaviour
         moves.Clear();
         moves.AddRange(history);
         selected=-1;promote=null;seq = version;
-        if (showCapture) PlayCapture(moment);
+        boardScene?.CancelCapture();
+        if (showCapture) boardScene?.PlayCapture(captureMove, moment, effectsMode);
         }
         myFirst=data.whiteAccountId==online.Account;
         w = data.clockWhiteMs;
@@ -168,8 +173,6 @@ public sealed class MatchScreen : MonoBehaviour
         board = null;
         boardScene?.Dispose();
         boardScene = null;
-        capture?.Dispose();
-        capture = null;
         selected = -1;
         promote = null;
         status = "";
@@ -177,7 +180,7 @@ public sealed class MatchScreen : MonoBehaviour
     private void OnDestroy() => Leave();
     private void Update()
     {
-        capture?.Tick();
+        boardScene?.TickCapture();
         if (board == null)
             return;
         if (online != null)
@@ -215,17 +218,12 @@ public sealed class MatchScreen : MonoBehaviour
                 seq++;
                 SaveOffline();
                 think = Time.unscaledTime + .4f;
-                if (isCapture) PlayCapture(moment);
+                boardScene?.CancelCapture();
+                if (isCapture) boardScene?.PlayCapture(m, moment, effectsMode);
             }
         }
         selected = -1;
         promote = null;
-    }
-    private void PlayCapture(CaptureMoment moment)
-    {
-        if (effectsMode == CaptureEffectsMode.Off) return;
-        if (capture == null) capture = new CaptureCinematic();
-        capture.Play(moment, effectsMode);
     }
     private void Tap(int x, int y)
     {
@@ -261,88 +259,95 @@ public sealed class MatchScreen : MonoBehaviour
     }
     private void OnGUI()
     {
+        if (lettering == null)
+        {
+            lettering = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter,
+                fontStyle = FontStyle.Bold, wordWrap = true, padding = new RectOffset() };
+            field = new GUIStyle(GUI.skin.textField) { fontSize = 23, alignment = TextAnchor.MiddleLeft };
+            cards = Resources.Load<Texture2D>("Art/realm-cards");
+            hall = Resources.Load<Texture2D>("Art/arena-hall");
+            controls = Resources.Load<Texture2D>("Art/arena-controls");
+            goldType = new GUIStyle(lettering) { font = Resources.Load<Font>("Art/LiberationSerif-Bold"),
+                fontStyle = FontStyle.Normal, wordWrap = false, clipping = TextClipping.Clip };
+        }
+        var previous = GUI.matrix;
         var safe = Screen.safeArea;
-        float scale = Mathf.Min(safe.width / 440f, safe.height / 670f);
-        GUI.matrix = Matrix4x4.TRS(new Vector3(safe.x + (safe.width - 440 * scale) / 2, Screen.height - safe.yMax, 0),
-                                   Quaternion.identity, Vector3.one * scale);
-        GUI.Label(new Rect(12, 10, 420, 36), "CHIBI REALMS   /   Chess & Xiangqi");
-        if (board == null)
-        {
-            eastern =
-                GUI.SelectionGrid(new Rect(12, 80, 416, 54), eastern ? 1 : 0, new[] { "Chess", "Xiangqi" }, 2) == 1;
-            computer = GUI.SelectionGrid(new Rect(12, 150, 416, 46), computer ? 0 : 1,
-                                         new[] { "Play the computer", "Two players" }, 2) == 0;
-            if (GUI.Button(new Rect(12, 215, 416, 45), "Start offline game"))
-            {
-                NewBoard();
-                SaveOffline();
-            }
-            if (PlayerPrefs.HasKey(SaveKey) && GUI.Button(new Rect(12, 265, 416, 37), "Resume offline game"))
-                ResumeOffline();
-            GUI.Label(new Rect(12, 310, 410, 28), "Casual server");
-            endpoint = GUI.TextField(new Rect(12, 342, 416, 42), endpoint);
-            if (GUI.Button(new Rect(12, 402, 416, 54), "Find casual opponent"))
-                EnterOnline();
-            GUI.Label(new Rect(12, 472, 416, 80), status);
-            return;
-        }
-        GUI.Label(new Rect(12, 46, 416, 30),
-                  result != ""   ? result
-                  : status != "" ? status
-                                 : board.Outcome ?? ((board.First ? (board.Eastern ? "Red" : "White") : "Black") +
-                                                     " to move" + (board.Check ? " · Check" : "")));
-        if (online != null && online.HasMatch)
-            GUI.Label(new Rect(12, 76, 416, 25), Clock(w, board.First) + "   /   " + Clock(b, !board.First));
+        float scale = Mathf.Min(safe.width/1280f,safe.height/720f);
+        Fill(new Rect(0,0,Screen.width,Screen.height),Ink);
+        if (hall != null) GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),hall,ScaleMode.ScaleAndCrop);
+        GUI.matrix = Matrix4x4.TRS(new Vector3(safe.x+(safe.width-1280*scale)/2,
+            Screen.height-safe.yMax+(safe.height-720*scale)/2,0), Quaternion.identity,new Vector3(scale,scale,1));
+        if (panel == Panel.Resign && (online == null || result != "")) panel = Panel.None;
+        bool modal = panel != Panel.None;
+        GUI.enabled = !modal;
+        if (board == null) DrawPlayMenu();
+        else DrawMatch();
+        GUI.enabled = true;
+        if (modal && panel != Panel.None) DrawPanel();
+        GUI.matrix = previous;
+    }
+
+    private static readonly string[] Promotions = { "queen", "rook", "bishop", "knight" };
+    private static readonly string[] PromotionLabels = { "Hậu", "Xe", "Tượng", "Mã" };
+
+    private void DrawMatch()
+    {
+        bool live = online != null && online.HasMatch && result == "";
+        var side = board.First ? (board.Eastern ? "Đỏ" : "Trắng") : "Đen";
+        Frame(new Rect(15,78,284,564),Ink);
+        Frame(new Rect(981,78,284,564),Ink);
+        Caption(new Rect(23,101,268,55),board.Eastern ? "CỜ TƯỚNG" : "CỜ VUA",30,Cream);
+        if (cards != null)
+            GUI.DrawTextureWithTexCoords(new Rect(32,174,250,125),cards,
+                new Rect(0,board.Eastern ? .003f : .503f,1,.494f));
+        Caption(new Rect(28,319,258,70),online != null ? "PHÒNG THƯỜNG" :
+            computer ? "ĐẤU VỚI MÁY" : "HAI NGƯỜI",22,Gold);
+        Caption(new Rect(28,388,258,118),result != "" ? result : status != "" ? status :
+            board.Outcome ?? ("Lượt " + side + (board.Check ? " · Chiếu" : "")),24,Cream);
+        Caption(new Rect(28,516,258,65),"Số nước đi  ·  " + seq,20,Gem);
         if (boardScene == null) boardScene = new BoardSceneRenderer();
-        boardScene.Sync(board, online != null && !myFirst, selected, targets);
-        GUI.DrawTexture(new Rect(8, 101, 424, 458), boardScene.Texture, ScaleMode.StretchToFill);
-        var overlay = new Rect(16, 215, 408, 214);
-        bool overCapture = capture != null && capture.IsPlaying && capture.IsFull && overlay.Contains(Event.current.mousePosition);
-        if (capture != null && capture.IsPlaying)
-        {
-            capture.Draw(capture.IsFull ? overlay : new Rect(16, 110, 408, 32));
-            if (capture.IsFull && GUI.Button(new Rect(340, 218, 80, 30), "Skip")) capture.Stop();
-        }
-        for (int rank = 0; rank < board.Height && !overCapture; rank++)
-            for (int file = 0; file < board.Width; file++)
-            {
-                var rect = boardScene.HitRect(rank * board.Width + file);
-                if (GUI.Button(rect, GUIContent.none, GUIStyle.none))
-                    Tap(file, rank);
-            }
-        GUI.backgroundColor = Color.white;
+        boardScene.Sync(board,online != null && !myFirst,selected,targets);
+        var area = new Rect(320,14,640,640*458f/424);
+        GUI.DrawTexture(area,boardScene.Texture,ScaleMode.StretchToFill);
+        if (!promote.HasValue)
+            for (int rank=0; rank<board.Height; rank++)
+                for (int file=0; file<board.Width; file++)
+                {
+                    var hit = boardScene.HitRect(rank*board.Width+file);
+                    float s = area.width/424;
+                    var cell = new Rect(area.x+(hit.x-8)*s,area.y+(hit.y-101)*s,hit.width*s,hit.height*s);
+                    if (GUI.Button(cell,GUIContent.none,GUIStyle.none)) Tap(file,rank);
+                }
         if (promote.HasValue)
         {
-            var choices = new[] { "queen", "rook", "bishop", "knight" };
-            for (int i = 0; i < 4; i++)
-                if (GUI.Button(new Rect(10 + i * 106, 578, 102, 48), choices[i]))
+            Caption(new Rect(990,115,266,65),"PHONG CẤP",26,Cream);
+            for (int i=0; i<4; i++)
+                if (Button(new Rect(1003,205+i*93,240,73),PromotionLabels[i],Blue))
                 {
-                    var m = promote.Value;
-                    m.promotion = choices[i];
-                    Submit(m);
+                    var move = promote.Value;
+                    move.promotion = Promotions[i];
+                    Submit(move);
+                    return;
                 }
+            return;
         }
-        else
+        Caption(new Rect(990,110,266,60),"VÁN ĐẤU",27,Cream);
+        Jewel(1123,186,21);
+        if (online != null && online.HasMatch)
+            Caption(new Rect(990,204,266,100),(board.Eastern ? "Đỏ" : "Trắng") + "   " +
+                Clock(w,board.First) + "\nĐen   " + Clock(b,!board.First),23,Gem);
+        else Caption(new Rect(990,204,266,100),online == null ? "Ngoại tuyến" : "Kết nối máy chủ",22,Gem);
+        Caption(new Rect(992,326,262,52),"Hiệu ứng bắt quân",20,Cream);
+        Effects(995,386,260);
+        if (Button(new Rect(1002,512,242,79),live ? "Đầu hàng" :
+            online != null && result == "" ? "Hủy tìm trận" : "Về menu",live ? Wine : Blue))
         {
-            if (online != null && online.HasMatch && result == "")
+            if (live) panel = Panel.Resign;
+            else
             {
-                if (GUI.Button(new Rect(12, 590, 190, 48), "Resign"))
-                    online.Resign(seq);
-            }
-            else if (GUI.Button(new Rect(12, 590, 190, 48), "Back to menu"))
-            {
-                if (online != null)
-                    online.Cancel();
+                online?.Cancel();
                 Leave();
             }
-            GUI.Label(new Rect(215, 600, 210, 28), "Moves played   " + seq);
-        }
-        int mode = GUI.SelectionGrid(new Rect(12, 638, 416, 26), (int)effectsMode,
-            new[] { "Full effects", "Reduced", "Off" }, 3);
-        if (mode != (int)effectsMode)
-        {
-            effectsMode = (CaptureEffectsMode)mode;
-            capture?.Stop();
         }
     }
 }

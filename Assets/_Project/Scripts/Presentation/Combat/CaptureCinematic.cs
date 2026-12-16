@@ -74,7 +74,7 @@ namespace ChibiRealms.Presentation.Combat
             var light = lightObject.AddComponent<Light>();
             light.type = LightType.Directional;
             light.color = new Color(1f,.90f,.75f);
-            light.intensity = 1.35f;
+            light.intensity = .85f;
             light.cullingMask = 1 << StageLayer;
             lightObject.transform.rotation = Quaternion.Euler(45,-30,0);
             var trim = MaterialFor(new Color(.86f,.58f,.21f));

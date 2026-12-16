@@ -23,7 +23,7 @@ public static class MobileBuild
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, "com.chibirealms.chess");
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
-        PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
+        PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
         AssetDatabase.SaveAssets();
     }
     public static void Android() => Build(BuildTarget.Android, "Builds/Android/ChibiRealms.apk");

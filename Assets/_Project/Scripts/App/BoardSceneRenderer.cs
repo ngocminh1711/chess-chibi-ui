@@ -19,6 +19,9 @@ namespace ChibiRealms.App
         private bool eastern, flipped, initialized;
         private int width, height;
         private Material selectedMaterial, targetMaterial;
+        private BoardCaptureAnimation capture;
+        private readonly CaptureStyleCatalog captureStyles = Resources.Load<CaptureStyleCatalog>("Combat/CaptureStyles");
+        public bool IsCapturePlaying => capture != null;
 
         public BoardSceneRenderer()
         {
@@ -54,7 +57,7 @@ namespace ChibiRealms.App
 
         public RenderTexture Texture => target;
 
-        private static void SetLayer(GameObject go)
+        internal static void SetLayer(GameObject go)
         {
             go.layer = Layer;
             foreach (Transform child in go.transform) SetLayer(child.gameObject);
@@ -90,8 +93,38 @@ namespace ChibiRealms.App
             Shape(PrimitiveType.Cube, (a+b)*.5f, new Vector3(.025f, .018f, delta.magnitude),
                 material, Quaternion.LookRotation(delta));
         }
+        private void BuildBattlefield()
+        {
+            var stone = MaterialFor(eastern ? new Color(.28f,.13f,.10f) : new Color(.19f,.16f,.25f));
+            var gold = MaterialFor(new Color(.83f,.59f,.25f));
+            var roof = MaterialFor(eastern ? new Color(.10f,.42f,.36f) : new Color(.19f,.32f,.57f));
+            var banner = MaterialFor(eastern ? new Color(.72f,.19f,.12f) : new Color(.55f,.23f,.57f));
+            Shape(PrimitiveType.Cube, new Vector3(0,-.30f,0),
+                new Vector3(width+1.65f,.38f,height+1.65f), stone, Quaternion.identity);
+            Shape(PrimitiveType.Cube, new Vector3(0,-.12f,0),
+                new Vector3(width+1.5f,.10f,height+1.5f), gold, Quaternion.identity);
+            foreach (float x in new[] { -(width*.5f+.43f), width*.5f+.43f })
+            foreach (float z in new[] { -(height*.5f+.43f), height*.5f+.43f })
+            {
+                Shape(PrimitiveType.Cylinder, new Vector3(x,.10f,z), new Vector3(.65f,.16f,.65f), stone, Quaternion.identity);
+                Shape(PrimitiveType.Cylinder, new Vector3(x,.29f,z), new Vector3(.57f,.035f,.57f), gold, Quaternion.identity);
+                Shape(PrimitiveType.Cylinder, new Vector3(x,.53f,z), new Vector3(.43f,.23f,.43f), stone, Quaternion.identity);
+                Shape(PrimitiveType.Cube, new Vector3(x,.79f,z), new Vector3(.68f,.13f,.68f), gold, Quaternion.identity);
+                Shape(PrimitiveType.Cube, new Vector3(x,.94f,z), new Vector3(.46f,.25f,.46f), roof, Quaternion.Euler(0,45,0));
+                Shape(PrimitiveType.Sphere, new Vector3(x,1.10f,z), Vector3.one*.16f, gold, Quaternion.identity);
+            }
+            foreach (float x in new[] { -(width*.5f+.50f), width*.5f+.50f })
+            for (int i = 0; i < 3; i++)
+            {
+                float z = (i-1)*height*.26f;
+                Shape(PrimitiveType.Cube, new Vector3(x,.04f,z), new Vector3(.30f,.22f,.65f), stone, Quaternion.identity);
+                Shape(PrimitiveType.Cube, new Vector3(x,.17f,z), new Vector3(.31f,.05f,.66f), gold, Quaternion.identity);
+                Shape(PrimitiveType.Cube, new Vector3(x,.30f,z), new Vector3(.20f,.20f,.40f), banner, Quaternion.identity);
+            }
+        }
         private void ClearBoard()
         {
+            CancelCapture();
             // Keep camera and light alive across matches. Board objects live under this child.
             if (boardRoot != null) Object.Destroy(boardRoot);
             pieces = null;
@@ -107,7 +140,19 @@ namespace ChibiRealms.App
             boardRoot = new GameObject("Board");
             boardRoot.transform.SetParent(root.transform, false);
             SetLayer(boardRoot);
-            var surface = MaterialFor(Color.white, Resources.Load<Texture2D>("Art/board-" + (eastern ? "xiangqi" : "chess")));
+            if (!eastern)
+            {
+                // Image bounds of the playable grid are x=102..1152, y=87..1163
+                // in the 1254px artwork. Map those bounds to the 8x8 board.
+                var texture = Resources.Load<Texture2D>("Art/battlefield-chess");
+                var surface = MaterialFor(Color.white, texture);
+                Shape(PrimitiveType.Quad, new Vector3(0,-.035f,-.015f),
+                    new Vector3(8f*1254/1050, 8f*1254/1076, 1), surface, Quaternion.Euler(90,0,0));
+            }
+            else
+            {
+            BuildBattlefield();
+            var surface = MaterialFor(new Color(.72f,.52f,.29f));
             // A quad's front faces local -Z, rotated to face upward.
             var plane = Shape(PrimitiveType.Quad, new Vector3(0, -.035f, 0),
                 new Vector3(width + .5f, height + .5f, 1), surface, Quaternion.Euler(90, 0, 0));
@@ -115,19 +160,10 @@ namespace ChibiRealms.App
             plane.transform.localPosition = new Vector3(0, -.035f, 0);
             plane.transform.localRotation = Quaternion.Euler(90, 0, 0);
             plane.transform.localScale = new Vector3(width + .5f, height + .5f, 1);
-            var dark = MaterialFor(new Color(.38f, .22f, .12f));
-            var light = MaterialFor(new Color(.88f, .72f, .47f));
-            if (!eastern)
-            {
-                for (int r=0;r<height;r++) for (int f=0;f<width;f++)
-                {
-                    var p = Position(f,r);
-                    var tile = Shape(PrimitiveType.Cube, p + Vector3.down * .025f,
-                        new Vector3(.998f,.035f,.998f), (r+f)%2 == 0 ? dark : light, Quaternion.identity);
-                    tile.transform.SetParent(boardRoot.transform, false);
-                }
             }
-            else
+            var dark = MaterialFor(new Color(.22f, .28f, .42f));
+            var light = MaterialFor(new Color(.88f, .77f, .55f));
+            if (eastern)
             {
                 var ink = MaterialFor(new Color(.28f,.16f,.08f));
                 Vector3 P(float x, float z) => new Vector3(x - 4, 0, z - 4.5f);
@@ -145,16 +181,16 @@ namespace ChibiRealms.App
             camera.transform.position = center + new Vector3(0, 11, -9);
             camera.transform.LookAt(center);
             float minY = float.MaxValue, maxY = float.MinValue;
-            foreach (float x in new[] { -width*.5f-.3f, width*.5f+.3f })
-            foreach (float z in new[] { -height*.5f-.3f, height*.5f+.3f })
-            foreach (float y in new[] { -.1f, 1.35f })
+            foreach (float x in new[] { -width*.5f-.9f, width*.5f+.9f })
+            foreach (float z in new[] { -height*.5f-.9f, height*.5f+.9f })
+            foreach (float y in new[] { -.5f, 1.4f })
             {
                 float v = Vector3.Dot(root.transform.position + new Vector3(x,y,z) - center, camera.transform.up);
                 minY = Mathf.Min(minY,v); maxY = Mathf.Max(maxY,v);
             }
             var shift = camera.transform.up * ((minY + maxY) * .5f);
             camera.transform.position += shift;
-            camera.orthographicSize = Mathf.Max((maxY-minY)*.5f, (width*.5f+.3f)/camera.aspect) * 1.03f;
+            camera.orthographicSize = Mathf.Max((maxY-minY)*.5f, (width*.5f+.9f)/camera.aspect) * 1.03f;
             int count = width * height;
             pieces = new GameObject[count];
             markers = new GameObject[count];
@@ -194,18 +230,56 @@ namespace ChibiRealms.App
                         SetLayer(pieces[i]);
                     }
                 }
+                if (pieces[i] != null)
+                {
+                    bool visible = capture == null || capture.Destination != i;
+                    if (pieces[i].activeSelf != visible) pieces[i].SetActive(visible);
+                }
                 bool mark = selected == i || (selected >= 0 && targets.Contains(i));
                 if (markers[i].activeSelf != mark) markers[i].SetActive(mark);
                 if (mark) markers[i].GetComponent<Renderer>().sharedMaterial = selected == i ? selectedMaterial : targetMaterial;
             }
         }
+        public void PlayCapture(Move move, CaptureMoment moment, CaptureEffectsMode mode)
+        {
+            CancelCapture();
+            if (!initialized || boardRoot == null || mode == CaptureEffectsMode.Off || eastern != moment.Eastern)
+                return;
+            bool Inside(Square s) => s.file >= 0 && s.file < width && s.rank >= 0 && s.rank < height;
+            if (!Inside(move.from) || !Inside(move.to) || !Inside(moment.DefenderSquare) ||
+                ChibiModels.Load(moment.Attacker, eastern) == null || ChibiModels.Load(moment.Defender, eastern) == null)
+                return;
+            int destination = move.to.rank * width + move.to.file;
+            capture = new BoardCaptureAnimation(boardRoot.transform, destination, moment,
+                Position(move.from.file, move.from.rank), Position(move.to.file, move.to.rank),
+                Position(moment.DefenderSquare.file, moment.DefenderSquare.rank), mode, captureStyles);
+            int source = move.from.rank * width + move.from.file;
+            int victim = moment.DefenderSquare.rank * width + moment.DefenderSquare.file;
+            if (pieces[source] != null) pieces[source].SetActive(false);
+            if (pieces[victim] != null) pieces[victim].SetActive(false);
+        }
+
+        public void TickCapture()
+        {
+            if (capture != null && !capture.Tick()) CancelCapture();
+        }
+
+        public void CancelCapture()
+        {
+            if (capture == null) return;
+            int destination = capture.Destination;
+            capture.Dispose();
+            capture = null;
+            if (pieces != null && destination < pieces.Length && pieces[destination] != null)
+                pieces[destination].SetActive(true);
+        }
         public Rect HitRect(int index) => hitRects[index];
         public void Dispose()
         {
-            camera.targetTexture = null;
-            target.Release();
-            Object.Destroy(target);
-            Object.Destroy(root);
+            CancelCapture();
+            if (camera != null) camera.targetTexture = null;
+            if (target != null) { target.Release(); Object.Destroy(target); }
+            if (root != null) Object.Destroy(root);
             foreach (var material in ownedMaterials) Object.Destroy(material);
         }
     }

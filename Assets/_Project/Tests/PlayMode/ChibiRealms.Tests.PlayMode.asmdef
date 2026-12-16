@@ -7,6 +7,7 @@
     "ChibiRealms.Application",
     "ChibiRealms.Infrastructure",
     "ChibiRealms.Presentation",
+    "ChibiRealms.App",
     "ChibiRealms.Features"
   ],
   "optionalUnityReferences": [
