@@ -12,7 +12,7 @@ Vua hai phe dùng chung rig và bộ texture trong `Resources/Models/Tripo/chess
 
 ## Pháo đen cờ tướng
 
-Model Tripo nằm tại `Resources/Models/Tripo/xiangqi-black-cannon/`. `ChibiModels` ưu tiên FBX này cho pháo đen, dùng base color và chuẩn hóa theo giới hạn rộng/sâu 0,82 và cao 1,5 trước khi áp dụng scale bàn. Các texture normal, metallic và roughness được lưu để làm vật liệu nâng cao sau. Nếu thiếu FBX, bộ nạp dùng prefab pháo đen mặc định.
+Pháo đen dùng prefab nhẹ tại `Resources/Models/xiangqi-black-cannon.prefab` trong bản demo. Các texture Tripo vẫn được giữ làm nguồn tham khảo cho lần tối ưu asset sau. `ChibiModels` có fallback an toàn khi chưa có FBX runtime.
 
 ## Mã, Tốt, Hậu, Xe và Tượng cờ vua
 
