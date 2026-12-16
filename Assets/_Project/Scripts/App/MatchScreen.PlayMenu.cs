@@ -115,7 +115,8 @@ public sealed partial class MatchScreen
         float lift = pressed ? 3 : hover ? -5 : selectedCard ? -3 : 0;
         Rect display = r;
         display.y += lift;
-        textArea.y += lift;
+        // Keep glyphs on the same pixel coordinates while hovering.
+        if (pressed) textArea.y += 3;
         Ornament(display,sprite);
         GoldLabel(textArea,label,size);
         if (selectedCard)
