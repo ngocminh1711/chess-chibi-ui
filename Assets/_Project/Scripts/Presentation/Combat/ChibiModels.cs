@@ -120,7 +120,7 @@ namespace ChibiRealms.Presentation.Combat
                 // Animated bounds include all poses and must not determine the scale.
                 skin.sharedMaterial = material;
                 mesh.transform.localRotation = Quaternion.Euler(0,180,0) * mesh.transform.localRotation;
-                mesh.transform.localScale *= name.EndsWith("-pawn") ? 1.23f :
+                mesh.transform.localScale *= name.EndsWith("-pawn") ? 1.16f :
                     name.EndsWith("-king") || name.EndsWith("-rook") || name.EndsWith("-bishop") ? 1.18f : 1.29f;
                 root.AddComponent<ChessRig>().Bind(mesh);
                 return root;

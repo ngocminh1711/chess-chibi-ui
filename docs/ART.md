@@ -16,13 +16,15 @@ Model Tripo nằm tại `Resources/Models/Tripo/xiangqi-black-cannon/`. `ChibiMo
 
 ## Mã, Tốt, Hậu, Xe và Tượng cờ vua
 
-Trong `Resources/Models/Tripo/`, mỗi cặp `knight`, `pawn`, `queen`, `rook`, `bishop` gồm một FBX và ảnh `-color.jpg` 1024 × 1024. Hai bên dùng chung hình học. Phe đen dùng vật liệu xanh đậm. Tốt có giới hạn rộng/sâu 0,91 và cao 1,23 trước khi áp dụng tỷ lệ bàn. Thiếu model hoặc ảnh thì dùng prefab gốc.
+Trong `Resources/Models/Tripo/`, mỗi cặp `knight`, `pawn`, `queen`, `rook`, `bishop` gồm một FBX và ảnh `-color.jpg` 1024 × 1024. Hai bên dùng chung hình học. Phe đen dùng vật liệu xanh đậm. Tốt có rig dùng hệ số 1,16 trước khi áp dụng tỷ lệ bàn để hạn chế che hàng sau. Thiếu model hoặc ảnh thì dùng prefab gốc.
 
 ## Camera và xem quân cờ vua
 
-Camera nghiêng khoảng 48°. Quân cờ vua dùng hệ số 0,88 trên cả ba trục, kể cả khi giao chiến. Cờ tướng giữ 0,74. Dùng con lăn hoặc chụm/mở hai ngón trên bàn để đổi mức phóng đại từ 1× đến 2,2×. Nút 1× trả về toàn bàn. Chọn quân để xem góc chính diện trong bảng bên trái. Ảnh cận cảnh dùng chính model của ván và chỉ render lại khi đổi loại quân hoặc phe.
+Trên khung ngang chuẩn 1280 × 720, vùng render cờ vua ở giữa rộng 921,6 và cao 720. Nhãn lượt nằm trên cùng, bản đồ 160 × 160 nằm ở góc phải trên. Các nút hiệu ứng và thoát nằm dưới trái, cụm zoom nằm dưới phải. Nhấn nút hiệu ứng để đổi lần lượt Đầy đủ, Giảm và Tắt.
 
-Vật liệu Royal dùng màu, normal, metallic và roughness của sáu loại quân. Ở mức Đầy đủ, camera lấy tâm giữa hai quân lúc tiếp xúc, hạ góc nhìn từ 48° xuống 34° và đạt 2,6× từ 52% đến 70% thời lượng rồi trả về vị trí và mức zoom trước đó. Khi bắt tốt qua đường, tâm va chạm nằm gần quân bị bắt, sau đó Tốt đến đúng ô đích. Chế độ Giảm và Tắt giữ camera ổn định.
+Camera nghiêng khoảng 47°. Quân cờ vua dùng hệ số 0,98 trên cả ba trục, kể cả khi giao chiến. Cờ tướng giữ 0,74. Dùng con lăn hoặc chụm/mở hai ngón trên bàn để đổi mức phóng đại từ 1× đến 2,2×. Nút 1× trả về toàn bàn. Chọn quân để xem góc chính diện trong bảng bên trái. Ảnh cận cảnh dùng chính model của ván và chỉ render lại khi đổi loại quân hoặc phe.
+
+Vật liệu Royal dùng màu, normal, metallic và roughness của sáu loại quân. Camera giữ nguyên vị trí, góc nhìn và mức zoom thủ công trong toàn bộ hoạt ảnh bắt quân. Khi bắt tốt qua đường, tâm va chạm nằm gần quân bị bắt, sau đó Tốt đến đúng ô đích. Chế độ Giảm và Tắt giữ camera ổn định.
 
 ## Hoạt ảnh trên bàn
 
@@ -32,10 +34,25 @@ FEAT-002 T002 và FEAT-006 US1–2 dùng 6 FBX tại `Resources/Models/Tripo/Rig
 | --- | --- |
 | Idle | Chu kỳ gốc 5,6 giây, tốc độ 91–109% và pha riêng từng quân. Nhân vật thở, chuyển trọng tâm, liếc nhìn và chỉnh tư thế cầm đồ. |
 | Stride | Bước trong 0,39 giây, Mã nhảy 0,48 giây. Khi nhập thành cả Vua và Xe chuyển động. |
-| Attack | Mặc định 1,15 giây. Lấy đà, áp sát, tiếp xúc ở 55% thời lượng rồi thu thế. Vua hạ trượng, Hậu mở rộng hai tay, Xe thúc khiên, Tượng nâng sách và vung trượng, Mã bật chéo, Tốt đánh chéo. |
-| Defeat | Bắt đầu lúc tiếp xúc, giật lùi rồi khuỵu. Quân thu nhỏ từ 48% phản ứng. |
+| Attack | Cận chiến mặc định 1,15 giây, tiếp xúc ở 55%. Vua hạ trượng, Xe thúc khiên, Mã bật chéo, Tốt đánh chéo. Hậu và Tượng dùng nhịp tung phép bên dưới. |
+| Defeat | Bắt đầu lúc tiếp xúc, giật lùi rồi khuỵu. Quân thu nhỏ từ 48% phản ứng cận chiến hoặc 32% phản ứng trúng phép. |
 
 `ChessRig` điều khiển xương. `BoardSceneRenderer` và `BoardCaptureAnimation` giữ vị trí trên bàn theo nước đã xác nhận. Giảm tắt chuyển động xương và vòng sáng, rút ngắn di chuyển. Tắt hiển thị trực tiếp thế mới. Không phát cinematic. Không thay đổi kết quả ván hoặc đồng hồ.
+
+### Hậu và Tượng tung phép trên bàn cờ vua
+
+Ở mức Đầy đủ, thời lượng bằng 1,38 giây cộng 0,035 giây mỗi đơn vị khoảng cách trên bàn. Ở 1×, toàn bộ đường phép nằm trên bàn. Khi zoom thủ công, quân ngoài vùng nhìn có thể bị khuất. Hai phe dùng chung trình tự.
+
+| Tiến độ | Hình ảnh |
+| --- | --- |
+| 0–24% | Hậu mở tay hoặc Tượng nâng sách tại ô xuất phát. Mục tiêu xoay đón đòn tại chỗ. |
+| 24–48% | Hậu phóng vệt tím theo đường cong. Tượng phóng tia xanh gần thẳng. |
+| 48–68% | Đối thủ trúng phép, giật lùi, khuỵu và biến mất. Người tung phép vẫn giữ nguyên ô. |
+| 70–100% | Người tung phép bước sang ô đích, quay về hướng đội mình mà không dịch chuyển camera. |
+
+Mức Giảm giữ thứ tự biến mất rồi chiếm ô trong 0,2 giây. Bản đồ nhỏ góc phải cập nhật theo thế cờ đã xác nhận ngay cả khi hoạt ảnh còn chạy. Chạm bản đồ để kết thúc hiệu ứng và chơi trên bàn truyền thống, chọn **Về bàn Chibi** để trở lại. Hai chế độ dùng cùng hướng bàn, lựa chọn, nước hợp lệ, phong cấp và đồng hồ. Ký hiệu dùng DejaVu Sans kèm giấy phép trong `Resources/Art`.
+
+Ở mức Đầy đủ, quân được chọn nghiêng người vào thế sẵn sàng. Các quân gần đó quay đầu tối đa 12° nếu ô chọn nằm phía trước hoặc ngang hàng. Bóng mềm dưới chân giữ trên mặt bàn khi quân nhảy. Vàng đánh dấu quân được chọn, chấm xanh chỉ ô trống hợp lệ và đỏ chỉ mục tiêu có thể bắt.
 
 ### Hướng đứng và chuyển động phụ
 

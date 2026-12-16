@@ -12,6 +12,13 @@ namespace ChibiRealms.App
 public sealed partial class MatchScreen : MonoBehaviour
 {
     private Board board;
+    private bool classic;
+    private int pressedTarget = -1;
+    private static readonly Rect MiniBoard = new Rect(1104,16,160,160);
+    private static readonly Rect ClassicBoard = new Rect(318,62,644,644);
+    private static readonly Rect ReturnChibi = new Rect(1098,24,170,64);
+    private GUIStyle chessSymbols;
+    private CaptureEffectsMode BoardEffects => classic && !board.Eastern ? CaptureEffectsMode.Off : effectsMode;
     private CasualClient online;
     private int selected = -1, seq;
     private bool myFirst, computer = true, eastern;
@@ -148,8 +155,8 @@ public sealed partial class MatchScreen : MonoBehaviour
         moves.AddRange(history);
         selected=-1;promote=null;seq = version;
         boardScene?.CancelCapture();
-        if (showCapture) boardScene?.PlayCapture(captureMove, moment, effectsMode);
-        else if (showMove) boardScene?.PlayMove(captureMove, effectsMode);
+        if (showCapture) boardScene?.PlayCapture(captureMove, moment, BoardEffects);
+        else if (showMove) boardScene?.PlayMove(captureMove, BoardEffects);
         }
         myFirst=data.whiteAccountId==online.Account;
         w = data.clockWhiteMs;
@@ -172,6 +179,8 @@ public sealed partial class MatchScreen : MonoBehaviour
     {
         online?.Dispose();
         online = null;
+        classic = false;
+        pressedTarget = -1;
         board = null;
         boardScene?.Dispose();
         boardScene = null;
@@ -222,8 +231,8 @@ public sealed partial class MatchScreen : MonoBehaviour
                 SaveOffline();
                 think = Time.unscaledTime + .4f;
                 boardScene?.CancelCapture();
-                if (isCapture) boardScene?.PlayCapture(m, moment, effectsMode);
-                else boardScene?.PlayMove(m, effectsMode);
+                if (isCapture) boardScene?.PlayCapture(m, moment, BoardEffects);
+                else boardScene?.PlayMove(m, BoardEffects);
             }
         }
         selected = -1;
@@ -294,51 +303,132 @@ public sealed partial class MatchScreen : MonoBehaviour
     private static readonly string[] Promotions = { "queen", "rook", "bishop", "knight" };
     private static readonly string[] PromotionLabels = { "Hậu", "Xe", "Tượng", "Mã" };
 
+    // Both views consume the same committed position, orientation and legal targets.
+    private void DrawClassic(Rect area, bool playable)
+    {
+        if (Event.current.type != EventType.Repaint) return;
+        chessSymbols ??= new GUIStyle
+        {
+            font = Resources.Load<Font>("Art/DejaVuSans"),
+            alignment = TextAnchor.MiddleCenter,
+            clipping = TextClipping.Overflow
+        };
+        bool reverse = online != null && !myFirst;
+        float size = area.width / 8;
+        chessSymbols.fontSize = Mathf.RoundToInt(size * .94f);
+        Fill(Inset(area, -6), Wood);
+        Fill(Inset(area, -3), Gold);
+        for (int i = 0; i < 64; i++)
+        {
+            int file = i % 8, rank = i / 8;
+            var cell = new Rect(area.x + (reverse ? 7-file : file) * size,
+                area.y + (reverse ? rank : 7-rank) * size, size, size);
+            Color tile = (file + rank) % 2 == 0 ? new Color(.53f,.29f,.19f) : new Color(.97f,.82f,.61f);
+            Fill(cell, selected == i ? Gold : tile);
+            char piece = board.At(file, rank);
+            if (selected >= 0 && targets.Contains(i))
+            {
+                if (piece == '.') Fill(Inset(cell, size * .35f), Jade, size * .15f);
+                else { Fill(cell, Wine); Fill(Inset(cell, size * .08f), tile); }
+            }
+            string glyph = char.ToUpperInvariant(piece) switch
+            {
+                'K' => "♚", 'Q' => "♛", 'R' => "♜", 'B' => "♝", 'N' => "♞", 'P' => "♟", _ => null
+            };
+            if (glyph != null)
+            {
+                bool white = char.IsUpper(piece);
+                chessSymbols.normal.textColor = white ? Ink : Cream;
+                var shadow = cell;
+                shadow.y += playable ? 2 : 1;
+                GUI.Label(shadow, glyph, chessSymbols);
+                chessSymbols.normal.textColor = white ? Color.white : Ink;
+                GUI.Label(cell, glyph, chessSymbols);
+            }
+
+        }
+    }
+
+    // Both press and release must hit the same control. Dragging off a square cancels.
+    private void HandleClassicPointer(Event input)
+    {
+        if (input.button != 0 || (input.type != EventType.MouseDown && input.type != EventType.MouseUp)) return;
+        var pos = input.mousePosition;
+        const int toggle = 64;
+        int hit = -1;
+        if ((classic ? ReturnChibi : MiniBoard).Contains(pos)) hit = toggle;
+        else if (classic && ClassicBoard.Contains(pos))
+        {
+            Vector2 uv = Rect.PointToNormalized(ClassicBoard,pos);
+            int file = Mathf.Min(7,(int)(uv.x * 8)), rank = 7 - Mathf.Min(7,(int)(uv.y * 8));
+            hit = rank * 8 + file;
+            if (online != null && !myFirst) hit = 63 - hit;
+        }
+        if (input.type == EventType.MouseDown)
+        {
+            pressedTarget = hit;
+            if (hit >= 0) input.Use();
+            return;
+        }
+        int down = pressedTarget;
+        pressedTarget = -1;
+        if (down < 0) return;
+        input.Use();
+        if (down != hit) return;
+        if (hit == toggle)
+        {
+            boardScene.CancelCapture();
+            classic = !classic;
+        }
+        else Tap(hit % 8, hit / 8);
+    }
+
     private void DrawMatch()
     {
         bool live = online != null && online.HasMatch && result == "";
         var side = board.First ? (board.Eastern ? "Đỏ" : "Trắng") : "Đen";
         if (boardScene == null) boardScene = new BoardSceneRenderer();
+        if (!board.Eastern && GUI.enabled && !promote.HasValue) HandleClassicPointer(Event.current);
+        else pressedTarget = -1;
+        boardScene.ShowBoard(!classic || board.Eastern);
         boardScene.Sync(board,online != null && !myFirst,selected,targets);
-        var layout = GUI.matrix;
-        if (!board.Eastern) GUI.matrix = layout * Matrix4x4.TRS(new Vector3(0,72,0),Quaternion.identity,new Vector3(.8f,.8f,1));
-        Frame(new Rect(15,78,284,564),Ink);
-        Caption(new Rect(23,101,268,55),board.Eastern ? "CỜ TƯỚNG" : "CỜ VUA",30,Cream);
-        if (!board.Eastern && selected >= 0)
+        if (board.Eastern)
         {
-            var portrait = boardScene.Portrait(board.At(selected%8,selected/8));
-            if (portrait != null) GUI.DrawTexture(new Rect(38,151,238,198),portrait);
+            Frame(new Rect(15,78,284,564),Ink);
+            Caption(new Rect(23,101,268,55),"CỜ TƯỚNG",30,Cream);
+            if (cards != null)
+                GUI.DrawTextureWithTexCoords(new Rect(32,174,250,125),cards,
+                    new Rect(0,.003f,1,.494f));
+            Caption(new Rect(28,341,258,56),online != null ? "PHÒNG THƯỜNG" :
+                computer ? "ĐẤU VỚI MÁY" : "HAI NGƯỜI",22,Gold);
+            Caption(new Rect(28,388,258,118),result != "" ? result : status != "" ? status :
+                board.Outcome ?? ("Lượt " + side + (board.Check ? " · Chiếu" : "")),24,Cream);
+            Caption(new Rect(28,516,258,65),"Số nước đi  ·  " + seq,20,Gem);
         }
-        else if (cards != null)
-            GUI.DrawTextureWithTexCoords(new Rect(32,174,250,125),cards,
-                new Rect(0,board.Eastern ? .003f : .503f,1,.494f));
-        Caption(new Rect(28,341,258,56),online != null ? "PHÒNG THƯỜNG" :
-            computer ? "ĐẤU VỚI MÁY" : "HAI NGƯỜI",22,Gold);
-        Caption(new Rect(28,388,258,118),result != "" ? result : status != "" ? status :
-            board.Outcome ?? ("Lượt " + side + (board.Check ? " · Chiếu" : "")),24,Cream);
-        Caption(new Rect(28,516,258,65),"Số nước đi  ·  " + seq,20,Gem);
-        GUI.matrix = layout;
-        var area = board.Eastern ? new Rect(320,14,640,640*458f/424) : new Rect(246,52,788,615.625f);
-        bool pinching = !board.Eastern && GUI.enabled && boardScene.ZoomInput(area);
-        GUI.DrawTexture(area,boardScene.Texture,ScaleMode.StretchToFill);
-        if (!promote.HasValue && !pinching)
-            for (int rank=0; rank<board.Height; rank++)
-                for (int file=0; file<board.Width; file++)
-                {
-                    var hit = boardScene.HitRect(rank*board.Width+file);
-                    var cell = Rect.MinMaxRect(area.x+Mathf.Clamp01((hit.xMin-8)/424)*area.width,
-                        area.y+Mathf.Clamp01((hit.yMin-101)/458)*area.height,
-                        area.x+Mathf.Clamp01((hit.xMax-8)/424)*area.width,
-                        area.y+Mathf.Clamp01((hit.yMax-101)/458)*area.height);
-                    if (cell.width <= 0 || cell.height <= 0) continue;
-                    if (GUI.Button(cell,GUIContent.none,GUIStyle.none)) Tap(file,rank);
-                }
+        var area = board.Eastern ? new Rect(320,14,640,640*458f/424) : new Rect(179.2f,0,921.6f,720);
+        if (classic && !board.Eastern) DrawClassic(ClassicBoard, true);
+        else
+        {
+            bool pinching = !board.Eastern && GUI.enabled && boardScene.ZoomInput(area);
+            GUI.DrawTexture(area,boardScene.Texture,ScaleMode.StretchToFill);
+            if (!promote.HasValue && !pinching)
+                for (int rank=0; rank<board.Height; rank++)
+                    for (int file=0; file<board.Width; file++)
+                    {
+                        var hit = boardScene.HitRect(rank*board.Width+file);
+                        var cell = Rect.MinMaxRect(area.x+Mathf.Clamp01((hit.xMin-8)/424)*area.width,
+                            area.y+Mathf.Clamp01((hit.yMin-101)/458)*area.height,
+                            area.x+Mathf.Clamp01((hit.xMax-8)/424)*area.width,
+                            area.y+Mathf.Clamp01((hit.yMax-101)/458)*area.height);
+                        if (cell.width <= 0 || cell.height <= 0) continue;
+                        if (GUI.Button(cell,GUIContent.none,GUIStyle.none)) Tap(file,rank);
+                    }
+        }
         if (!board.Eastern)
         {
-            if (Button(new Rect(1046,594,60,60),"−",Blue)) boardScene.ZoomAt(boardScene.Zoom-.25f,Vector2.one*.5f);
-            if (Button(new Rect(1112,594,86,60),"1×",Blue)) boardScene.ZoomAt(1,Vector2.one*.5f);
-            if (Button(new Rect(1204,594,60,60),"+",Blue)) boardScene.ZoomAt(boardScene.Zoom+.25f,Vector2.one*.5f);
-            GUI.matrix = layout * Matrix4x4.TRS(new Vector3(256,72,0),Quaternion.identity,new Vector3(.8f,.8f,1));
+            DrawChessHud(side, live);
+            if (!promote.HasValue) return;
+            Fill(new Rect(0,0,1280,720), new Color(0,0,0,.42f));
         }
         Frame(new Rect(981,78,284,564),Ink);
         if (promote.HasValue)
@@ -356,14 +446,77 @@ public sealed partial class MatchScreen : MonoBehaviour
         }
         Caption(new Rect(990,110,266,60),"VÁN ĐẤU",27,Cream);
         Jewel(1123,186,21);
+        var clockArea = new Rect(990,204,266,100);
         if (online != null && online.HasMatch)
-            Caption(new Rect(990,204,266,100),(board.Eastern ? "Đỏ" : "Trắng") + "   " +
+            Caption(clockArea,(board.Eastern ? "Đỏ" : "Trắng") + "   " +
                 Clock(w,board.First) + "\nĐen   " + Clock(b,!board.First),23,Gem);
-        else Caption(new Rect(990,204,266,100),online == null ? "Ngoại tuyến" : "Kết nối máy chủ",22,Gem);
-        Caption(new Rect(992,326,262,52),"Hiệu ứng bắt quân",20,Cream);
+        else Caption(clockArea,online == null ? "Ngoại tuyến" : "Kết nối máy chủ",22,Gem);
+        Caption(new Rect(992,326,262,42),"Hiệu ứng bắt quân",20,Cream);
         Effects(995,386,260);
-        if (Button(new Rect(1002,512,242,79),live ? "Đầu hàng" :
-            online != null && result == "" ? "Hủy tìm trận" : "Về menu",live ? Wine : Blue))
+        MatchExit(new Rect(1002,512,242,79),live);
+    }
+
+    private void DrawChessHud(string side, bool live)
+    {
+        if (promote.HasValue) return;
+        bool ended = result != "" || board.Outcome != null;
+        string banner = ended ? "KẾT THÚC" : (board.Check ? "CHIẾU  ·  " : "LƯỢT  ") + side.ToUpperInvariant();
+        Frame(new Rect(518,3,244,44),Wine);
+        Caption(new Rect(532,4,216,41),banner,20,Cream);
+        Jewel(534,25,11);
+        Jewel(746,25,11);
+
+        if (classic)
+        {
+            Frame(ReturnChibi,Blue,pressedTarget == 64);
+            Caption(ReturnChibi,"Về bàn Chibi",19,Cream);
+        }
+        else
+        {
+            DrawClassic(MiniBoard,false);
+            if (selected >= 0)
+            {
+                var portrait = boardScene.Portrait(board.At(selected%8,selected/8));
+                if (portrait != null)
+                {
+                    Frame(new Rect(10,102,158,135),Ink);
+                    GUI.DrawTexture(new Rect(17,109,144,120),portrait);
+                }
+            }
+            if (Button(new Rect(1098,650,54,56),"−",Blue)) boardScene.ZoomAt(boardScene.Zoom-.25f,Vector2.one*.5f);
+            if (Button(new Rect(1156,650,54,56),"1×",Blue,18)) boardScene.ZoomAt(1,Vector2.one*.5f);
+            if (Button(new Rect(1214,650,54,56),"+",Blue)) boardScene.ZoomAt(boardScene.Zoom+.25f,Vector2.one*.5f);
+        }
+
+        Frame(new Rect(10,12,158,76),Ink);
+        Caption(new Rect(12,20,154,28),online != null ? "PHÒNG THƯỜNG" :
+            computer ? "ĐẤU VỚI MÁY" : "HAI NGƯỜI",16,Gold);
+        Caption(new Rect(12,47,154,28),"Nước đi  ·  " + seq,17,Cream);
+        if (online != null && online.HasMatch)
+        {
+            Frame(new Rect(1098,197,172,83),Ink);
+            Caption(new Rect(1102,202,164,72),"Trắng   " + Clock(w,board.First) +
+                "\nĐen   " + Clock(b,!board.First),19,Gem);
+        }
+        if (ended || status != "")
+        {
+            Frame(new Rect(10,261,158,126),Ink);
+            Caption(new Rect(20,267,138,114),result != "" ? result : board.Outcome ?? status,17,Cream);
+        }
+        string mode = effectsMode == CaptureEffectsMode.Full ? "Đầy đủ" :
+            effectsMode == CaptureEffectsMode.Reduced ? "Giảm" : "Tắt";
+        if (Button(new Rect(10,584,158,54),"Hiệu ứng · " + mode,Ink,15))
+        {
+            effectsMode = (CaptureEffectsMode)(((int)effectsMode+1)%3);
+            boardScene.CancelCapture();
+        }
+        MatchExit(new Rect(10,650,158,56),live);
+    }
+
+    private void MatchExit(Rect rect, bool live)
+    {
+        if (Button(rect,live ? "Đầu hàng" :
+            online != null && result == "" ? "Hủy tìm trận" : "Về menu",live ? Wine : Blue,board.Eastern ? 23 : 18))
         {
             if (live) panel = Panel.Resign;
             else

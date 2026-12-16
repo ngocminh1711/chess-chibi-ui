@@ -9,7 +9,7 @@ namespace ChibiRealms.App
     public sealed class BoardSceneRenderer : System.IDisposable
     {
         private const int Layer = 30;
-        internal static float PieceScale(bool eastern) => eastern ? .74f : .88f;
+        internal static float PieceScale(bool eastern) => eastern ? .74f : .98f;
         // Model fronts point down the local -Z axis. Side ownership never changes with rank.
         internal static Quaternion SideFacing(char piece, bool flipped) =>
             char.IsUpper(piece) != flipped ? Quaternion.Euler(0,180,0) : Quaternion.identity;
@@ -23,7 +23,8 @@ namespace ChibiRealms.App
         private Rect[] hitRects;
         private bool eastern, flipped, initialized;
         private int width, height;
-        private Material selectedMaterial, targetMaterial;
+        private Material selectedMaterial, targetMaterial, contactMaterial, captureMaterial;
+        private int selectedSquare = -1;
         private BoardCaptureAnimation capture;
         private int moving = -1, castleRook = -1;
         private Vector3 moveStart, rookStart;
@@ -57,7 +58,10 @@ namespace ChibiRealms.App
             camera.cullingMask = 1 << Layer;
             camera.nearClipPlane = .1f;
             camera.farClipPlane = 50;
-            target = new RenderTexture(1024, 800, 24, RenderTextureFormat.ARGB32) { name = "Match 3D" };
+            // Preserve 1.28 aspect and cap the mobile render target at 1.28 megapixels.
+            int widthPixels = Screen.width >= 1280 ? 1280 : 1024;
+            target = new RenderTexture(widthPixels, widthPixels * 25 / 32, 24, RenderTextureFormat.ARGB32)
+                { name = "Match 3D", filterMode = FilterMode.Bilinear };
             target.Create();
             camera.targetTexture = target;
             camera.aspect = 424f / 458f;
@@ -79,9 +83,20 @@ namespace ChibiRealms.App
             fill.intensity = .28f;
             selectedMaterial = MaterialFor(new Color(1f, .70f, .10f));
             targetMaterial = MaterialFor(new Color(.15f, .85f, .47f));
+            captureMaterial = MaterialFor(new Color(1, .26f, .12f));
+            var contact = Resources.Load<Shader>("Combat/Contact");
+            if (contact != null && contact.isSupported)
+            {
+                contactMaterial = new Material(contact);
+                ownedMaterials.Add(contactMaterial);
+            }
         }
 
         public RenderTexture Texture => target;
+        public void ShowBoard(bool visible)
+        {
+            if (camera.enabled != visible) camera.enabled = visible;
+        }
 
         internal static void SetLayer(GameObject go)
         {
@@ -95,6 +110,20 @@ namespace ChibiRealms.App
             ownedMaterials.Add(material);
             return material;
         }
+        internal static void Ground(GameObject actor, Material material)
+        {
+            if (material == null) return;
+            var shadow = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            shadow.name = "Foot shadow";
+            shadow.transform.SetParent(actor.transform, false);
+            shadow.transform.localRotation = Quaternion.Euler(90, 0, 0);
+            shadow.transform.localScale = new Vector3(1.05f, .87f, 1);
+            Object.Destroy(shadow.GetComponent<Collider>());
+            var renderer = shadow.GetComponent<Renderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
         private GameObject Shape(PrimitiveType type, Vector3 position, Vector3 scale, Material material, Quaternion rotation)
         {
             var go = GameObject.CreatePrimitive(type);
@@ -204,7 +233,7 @@ namespace ChibiRealms.App
             }
             // Fit both the board and the tops of the pieces in the camera.
             var center = root.transform.position + Vector3.up * .45f;
-            camera.transform.position = center + (eastern ? new Vector3(0,11,-9) : new Vector3(0,11,-10));
+            camera.transform.position = center + (eastern ? new Vector3(0,11,-9) : new Vector3(0,10.6f,-10));
             camera.transform.LookAt(center);
             boardRotation = camera.transform.rotation;
             float minY = float.MaxValue, maxY = float.MinValue;
@@ -221,8 +250,8 @@ namespace ChibiRealms.App
             if (!eastern)
             {
                 camera.aspect = 1.28f;
-                camera.orthographicSize = 3.86f;
-                camera.transform.position -= camera.transform.up * .18f;
+                camera.orthographicSize = 3.74f;
+                camera.transform.position -= camera.transform.up * .08f;
             }
             else camera.aspect = 424f/458f;
             home = camera.transform.position;
@@ -250,17 +279,6 @@ namespace ChibiRealms.App
             camera.orthographicSize = baseSize / zoom;
             camera.transform.position = home + focus * (1 - 1/zoom);
             camera.transform.rotation = boardRotation;
-            if (!eastern && capture != null && capture.CameraWeight > 0)
-            {
-                // Keep manual zoom and pan intact. Frame both actors even for en passant.
-                var pivot = capture.CameraTarget;
-                var offset = pivot - camera.transform.position;
-                var framed = camera.transform.position +
-                    Vector3.ProjectOnPlane(offset,camera.transform.forward) * capture.CameraWeight;
-                var tilt = Quaternion.AngleAxis(-14f * capture.CameraWeight, Vector3.right);
-                camera.transform.SetPositionAndRotation(pivot + tilt * (framed - pivot), tilt * boardRotation);
-                camera.orthographicSize = Mathf.Lerp(camera.orthographicSize, baseSize / 2.6f, capture.CameraWeight);
-            }
             for (int i=0;i<hitRects.Length;i++)
             {
                 var p = root.transform.position + Position(i%width,i/width);
@@ -344,6 +362,7 @@ namespace ChibiRealms.App
         public void Sync(Board board, bool reverse, int selected, HashSet<int> targets)
         {
             if (!initialized || eastern != board.Eastern || flipped != reverse) Build(board, reverse);
+            selectedSquare = selected;
             for (int r=0;r<height;r++) for (int f=0;f<width;f++)
             {
                 int i = r*width+f;
@@ -362,6 +381,7 @@ namespace ChibiRealms.App
                         pieces[i].transform.localRotation = SideFacing(piece, flipped);
                         pieces[i].transform.localPosition = Position(f,r) + Vector3.up*.025f;
                         pieces[i].transform.localScale = Vector3.one * PieceScale(eastern);
+                        if (!eastern) Ground(pieces[i], contactMaterial);
                         SetLayer(pieces[i]);
                         if (moving == i) Travel(i,moveStart,mover,0);
                         if (castleRook == i) Travel(i,rookStart,'R',0);
@@ -374,7 +394,14 @@ namespace ChibiRealms.App
                 }
                 bool mark = selected == i || (selected >= 0 && targets.Contains(i));
                 if (markers[i].activeSelf != mark) markers[i].SetActive(mark);
-                if (mark) markers[i].GetComponent<Renderer>().sharedMaterial = selected == i ? selectedMaterial : targetMaterial;
+                if (mark)
+                {
+                    bool enemy = !eastern && selected != i && piece != '.';
+                    markers[i].GetComponent<Renderer>().sharedMaterial = selected == i ? selectedMaterial :
+                        enemy ? captureMaterial : targetMaterial;
+                    float diameter = eastern || selected == i || enemy ? .95f : .29f;
+                    markers[i].transform.localScale = new Vector3(diameter, .012f, diameter);
+                }
             }
         }
         public void PlayMove(Move move, CaptureEffectsMode mode)
@@ -429,7 +456,7 @@ namespace ChibiRealms.App
             int destination = move.to.rank * width + move.to.file;
             capture = new BoardCaptureAnimation(boardRoot.transform, destination, moment,
                 Position(move.from.file, move.from.rank), Position(move.to.file, move.to.rank),
-                Position(moment.DefenderSquare.file, moment.DefenderSquare.rank), mode, captureStyles, flipped);
+                Position(moment.DefenderSquare.file, moment.DefenderSquare.rank), mode, captureStyles, flipped, eastern ? null : contactMaterial);
             int source = move.from.rank * width + move.from.file;
             int victim = moment.DefenderSquare.rank * width + moment.DefenderSquare.file;
             if (pieces[source] != null) pieces[source].SetActive(false);
@@ -438,10 +465,21 @@ namespace ChibiRealms.App
 
         public void TickCapture(CaptureEffectsMode mode = CaptureEffectsMode.Full)
         {
-            if (initialized && !eastern)
+            if (initialized && !eastern && camera.enabled)
                 for (int i = 0; i < rigs.Length; i++)
                     if (i != moving && i != castleRook && rigs[i] != null && pieces[i].activeSelf)
-                        rigs[i].Rest(mode == CaptureEffectsMode.Full);
+                    {
+                        float look = 0;
+                        if (selectedSquare >= 0 && selectedSquare != i)
+                        {
+                            int dx = selectedSquare % width - i % width;
+                            int dz = selectedSquare / width - i / width;
+                            int sign = char.IsUpper(shown[i]) ? 1 : -1;
+                            if (dz * sign >= 0 && dx * dx + dz * dz <= 10)
+                                look = Mathf.Clamp(dx * sign * 7, -12, 12);
+                        }
+                        rigs[i].Rest(mode == CaptureEffectsMode.Full, look, selectedSquare == i);
+                    }
             if (moving >= 0)
             {
                 float t = Mathf.Clamp01((Time.unscaledTime - moveTime) / moveDuration);
@@ -450,7 +488,6 @@ namespace ChibiRealms.App
                 if (t >= 1) moving = castleRook = -1;
             }
             if (capture != null && !capture.Tick()) CancelCapture();
-            else if (capture != null && !eastern) ProjectBoard();
         }
 
         public void CancelCapture()
@@ -465,7 +502,6 @@ namespace ChibiRealms.App
             int destination = capture.Destination;
             capture.Dispose();
             capture = null;
-            if (initialized) ProjectBoard();
             if (pieces != null && destination < pieces.Length && pieces[destination] != null)
                 pieces[destination].SetActive(true);
         }

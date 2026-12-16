@@ -9,12 +9,19 @@ namespace ChibiRealms.Presentation.Combat
         private AnimationClip idle, stride, attack, defeat;
         private float idleOffset, idleSpeed, nextIdle;
         private bool resting;
+        private Transform head, chest;
+        private float gaze, ready, lastSample;
 
         internal void Bind(GameObject instance)
         {
             model = instance;
             var animation = instance.GetComponent<Animation>();
             if (animation == null) return;
+            foreach (var joint in instance.GetComponentsInChildren<Transform>(true))
+            {
+                if (joint.name == "Head") head = joint;
+                if (joint.name == "Chest") chest = joint;
+            }
             animation.playAutomatically = false;
             animation.Stop();
             animation.enabled = false;
@@ -35,20 +42,29 @@ namespace ChibiRealms.Presentation.Combat
             idleSpeed = Mathf.Lerp(.91f, 1.09f, Mathf.Repeat(seed * .414214f, 1));
         }
 
-        public void Rest(bool animate)
+        public void Rest(bool animate, float look = 0, bool selected = false)
         {
             if (idle == null) return;
             if (!animate)
             {
                 if (!resting) idle.SampleAnimation(model, 0);
+                gaze = ready = 0;
                 resting = true;
                 return;
             }
             float now = Time.unscaledTime;
             if (!resting && now < nextIdle) return;
             resting = false;
-            nextIdle = now + 1f / 24;
+            float elapsed = Mathf.Clamp(now - lastSample, 0, .07f);
+            lastSample = now;
+            nextIdle = now + (selected || look != 0 ? 0 : 1f / 30 - .001f);
+            float blend = 1 - Mathf.Exp(-10 * elapsed);
+            gaze = Mathf.Lerp(gaze, look, blend);
+            ready = Mathf.Lerp(ready, selected ? 1 : 0, blend);
             idle.SampleAnimation(model, Mathf.Repeat(now * idleSpeed + idleOffset * idle.length, idle.length));
+            // Layer attention over the freshly sampled pose, never over the prior frame.
+            if (chest != null) chest.Rotate(transform.right, -4f * ready, Space.World);
+            if (head != null) head.Rotate(Vector3.up, gaze, Space.World);
         }
 
         private void Sample(AnimationClip clip, float phase)
