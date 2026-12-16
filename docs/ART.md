@@ -36,23 +36,23 @@ FEAT-002 T002 và FEAT-006 US1–2 dùng 6 FBX tại `Resources/Models/Tripo/Rig
 
 | Clip | Thời điểm phát ở chế độ Đầy đủ |
 | --- | --- |
-| Idle | Chu kỳ gốc 5,6 giây, tốc độ 91–109% và pha riêng từng quân. Nhân vật thở, chuyển trọng tâm, liếc nhìn và chỉnh tư thế cầm đồ. |
+| Idle | Chu kỳ gốc 4,2 giây, tốc độ 91–109% và pha riêng từng quân. Nhân vật thở, chuyển trọng tâm, liếc nhìn và chỉnh tư thế cầm đồ. |
 | Stride | Bước trong 0,39 giây, Mã nhảy 0,48 giây. Khi nhập thành cả Vua và Xe chuyển động. |
-| Attack | Cận chiến mặc định 1,15 giây, tiếp xúc ở 55%. Vua hạ trượng, Xe thúc khiên, Mã bật chéo, Tốt đánh chéo. Hậu và Tượng dùng nhịp tung phép bên dưới. |
+| Attack | Cận chiến mặc định 1,30 giây, tiếp xúc ở 55%. Vua hạ trượng, Xe thúc khiên, Mã bật chéo, Tốt đánh chéo. Hậu và Tượng dùng nhịp tung phép bên dưới. |
 | Defeat | Bắt đầu lúc tiếp xúc, giật lùi rồi khuỵu. Quân thu nhỏ từ 48% phản ứng cận chiến hoặc 32% phản ứng trúng phép. |
 
 `ChessRig` điều khiển xương. `BoardSceneRenderer` và `BoardCaptureAnimation` giữ vị trí trên bàn theo nước đã xác nhận. Giảm tắt chuyển động xương và vòng sáng, rút ngắn di chuyển. Tắt hiển thị trực tiếp thế mới. Không phát cinematic. Không thay đổi kết quả ván hoặc đồng hồ.
 
 ### Hậu và Tượng tung phép trên bàn cờ vua
 
-Ở mức Đầy đủ, thời lượng bằng 1,38 giây cộng 0,035 giây mỗi đơn vị khoảng cách trên bàn. Ở 1×, toàn bộ đường phép nằm trên bàn. Khi zoom thủ công, quân ngoài vùng nhìn có thể bị khuất. Hai phe dùng chung trình tự.
+Ở mức Đầy đủ, thời lượng bằng 1,60 giây cộng 0,035 giây mỗi đơn vị khoảng cách trên bàn. Ở 1×, toàn bộ đường phép nằm trên bàn. Khi zoom thủ công, quân ngoài vùng nhìn có thể bị khuất. Hai phe dùng chung trình tự.
 
 | Tiến độ | Hình ảnh |
 | --- | --- |
-| 0–24% | Hậu mở tay hoặc Tượng nâng sách tại ô xuất phát. Mục tiêu xoay đón đòn tại chỗ. |
-| 24–48% | Hậu phóng vệt tím theo đường cong. Tượng phóng tia xanh gần thẳng. |
-| 48–68% | Đối thủ trúng phép, giật lùi, khuỵu và biến mất. Người tung phép vẫn giữ nguyên ô. |
-| 70–100% | Người tung phép bước sang ô đích, quay về hướng đội mình mà không dịch chuyển camera. |
+| 0–32% | Hậu gom ánh sáng từ hai tay hoặc Tượng vung trượng tại ô xuất phát. Mục tiêu xoay đón đòn tại chỗ. |
+| 32–54% | Hậu phóng vệt tím theo đường cong. Tượng phóng tia xanh gần thẳng. |
+| 54–72% | Đối thủ trúng phép, giật lùi, khuỵu và biến mất. Người tung phép vẫn giữ nguyên ô. |
+| 74–100% | Người tung phép bước sang ô đích, quay về hướng đội mình mà không dịch chuyển camera. |
 
 Mức Giảm giữ thứ tự biến mất rồi chiếm ô trong 0,2 giây. Bản đồ nhỏ góc phải cập nhật theo thế cờ đã xác nhận ngay cả khi hoạt ảnh còn chạy. Chạm bản đồ để kết thúc hiệu ứng và chơi trên bàn truyền thống, chọn **Về bàn Chibi** để trở lại. Hai chế độ dùng cùng hướng bàn, lựa chọn, nước hợp lệ, phong cấp và đồng hồ. Ký hiệu dùng DejaVu Sans kèm giấy phép trong `Resources/Art`.
 

@@ -291,7 +291,8 @@ def pose(skeleton, role, action, t):
         breath = sin(2 * cycle + 0.21 * sin(cycle))
         shift = sin(cycle) ** 3
         glance = ease(0.14, 0.22) - ease(0.31, 0.42) - 0.68 * (ease(0.62, 0.70) - ease(0.76, 0.89))
-        gesture = ease(0.38, 0.49) - ease(0.55, 0.69)
+        gesture = ease(0.13, 0.33) - ease(0.44, 0.68)
+        echo = ease(0.61, 0.73) - ease(0.78, 0.95)
         drop = 0.005 * (1 - cos(2 * cycle))
         turn("Hips", 0, 1.3 * shift, 1.6 * shift)
         turn("Chest", 1.65 * breath, -0.75 * shift, 2.3 * shift)
@@ -300,23 +301,35 @@ def pose(skeleton, role, action, t):
         turn("ArmR", -2 * breath, -1.3 * breath)
         turn("ForearmL", -2.5 * breath)
         if role == "pawn":
-            turn("ArmR", -8 * gesture, -2 * shift)
-            turn("ForearmL", -4 * gesture, 7 * gesture)
+            turn("ArmL", -22 * gesture, -10 * gesture, 9 * gesture)
+            turn("GripL", -15 * gesture, 18 * gesture)
+            turn("ArmR", -20 * echo, 5 * echo)
+            turn("Head", 7 * gesture, 0, 10 * glance)
         elif role == "rook":
-            turn("ArmL", -6 * gesture, 3 * gesture)
-            turn("ForearmR", -7 * gesture)
+            turn("ArmL", -24 * gesture, 8 * gesture, -9 * gesture)
+            turn("ForearmL", -9 * gesture)
+            turn("GripL", 29 * gesture)
+            turn("Chest", 5 * gesture + breath, -2 * shift, -8 * gesture)
         elif role == "bishop":
-            turn("Head", 9 * gesture - 1.5 * breath, 2 * gesture, 6 * glance - 5 * gesture)
-            turn("ForearmL", -8 * gesture)
+            turn("Head", 16 * gesture - 2 * breath, 3 * gesture, 5 * glance - 9 * gesture)
+            turn("ArmL", -10 * gesture)
+            turn("ForearmL", -10 * gesture)
+            turn("GripL", 13 * gesture)
         elif role == "king":
-            turn("ForearmR", -4 * gesture, 2 * shift)
-            turn("ArmL", -6 * gesture, 3 * breath)
+            turn("ArmR", -18 * gesture, 9 * gesture)
+            turn("ForearmR", -8 * gesture + 5 * echo)
+            turn("GripR", 23 * gesture, -14 * gesture + 6 * echo)
+            turn("Head", 6 * gesture, 0, 12 * gesture)
         elif role == "knight":
-            turn("Head", 6 * gesture - 2 * breath, -3 * gesture, 8 * glance)
-            turn("ForearmR", 4 * gesture, -3 * gesture)
+            turn("Head", 13 * gesture - 6 * echo - 2 * breath, -4 * gesture, 9 * glance)
+            turn("Chest", 6 * gesture - 3 * echo, 4 * shift, 7 * shift)
+            turn("ArmR", -10 * echo, 4 * gesture)
+            drop += .018 * gesture
         else:
-            turn("ForearmL", -9 * gesture, 4 * breath)
-            turn("ForearmR", -6 * gesture, -5 * gesture)
+            turn("ArmL", -19 * gesture, -13 * gesture)
+            turn("ArmR", -15 * echo, 13 * echo)
+            turn("ForearmL", -10 * gesture, 5 * breath)
+            turn("ForearmR", -9 * echo, -5 * gesture)
     elif action == "Stride":
         envelope = sin(pi * t)
         step = sin(cycle) * envelope
@@ -358,45 +371,43 @@ def pose(skeleton, role, action, t):
         follow = ease(0.52, 0.68) - ease(0.68, 0.98)
         drive = hit - wind
         drop = (0.035 if heavy else 0.022) * wind + 0.016 * follow
-        if role == "king":  # Raise the sceptre, then bring it down.
-            twist, lean = 12, 11
-            turn("ArmR", -22 * wind + 7 * hit, -10 * wind, 8 * hit)
-            turn("ForearmR", -11 * wind + 6 * hit)
-            turn("ArmL", -12 * hit, 9 * wind)
-            turn("GripR", 10 * hit - 6 * wind)
-        elif role == "queen":  # Gather, then sweep both palms apart.
-            twist, lean = 17, 8
-            turn("ArmR", -11 * hit, -17 * hit, 12 * wind)
-            turn("ArmL", -15 * hit, 14 * hit, -11 * wind)
-            turn("ForearmR", -10 * wind, -5 * follow)
-            turn("ForearmL", -9 * wind, 6 * follow)
-            turn("GripL", -10 * hit, 8 * follow)
-            turn("GripR", -10 * hit, -8 * follow)
-        elif role == "rook":  # Brace behind the shield before a shoulder check.
-            twist, lean = -14, 17
-            turn("ArmL", -19 * hit, 4 * wind, -8 * drive)
-            turn("ForearmL", -8 * wind + 6 * hit)
-            turn("ArmR", -12 * wind + 10 * hit, -7 * follow)
-            turn("GripL", -5 * hit, 0, 8 * wind - 5 * hit)
-        elif role == "bishop":  # Raise the book while tracing an arc.
-            twist, lean = 11, 9
-            turn("ArmR", -17 * hit, -12 * wind + 6 * follow, 9 * drive)
-            turn("ForearmR", -5 * wind + 9 * follow)
-            turn("ArmL", -7 * wind - 4 * hit)
+        if role == "king":
+            twist, lean = 18, 13
+            turn("ArmR", -36 * wind + 9 * hit, 14 * wind, 9 * hit)
+            turn("ForearmR", -12 * wind + 7 * hit)
+            turn("GripR", 42 * wind + 18 * hit, -17 * wind)
+            turn("ArmL", -18 * hit, -10 * wind)
+        elif role == "queen":
+            twist, lean = 7, 10
+            for side, sign in (("R", 1), ("L", -1)):
+                turn("Arm" + side, -19 * wind - 36 * hit, sign * (23 * hit - 8 * wind), sign * 12 * wind)
+                turn("Forearm" + side, -14 * wind - 6 * hit, sign * 7 * follow)
+                turn("Grip" + side, 12 * hit, sign * 12 * hit)
+        elif role == "rook":
+            twist, lean = -21, 18
+            turn("ArmL", -19 * wind - 42 * hit, 5 * wind, -10 * drive)
+            turn("ForearmL", -12 * wind + 10 * hit)
+            turn("GripL", 37 * wind + 16 * hit)
+            turn("ArmR", -15 * wind + 19 * hit, -7 * follow)
+        elif role == "bishop":
+            twist, lean = 22, 10
+            turn("ArmR", -24 * wind - 17 * hit, 21 * wind - 9 * hit, 12 * drive)
+            turn("ForearmR", -9 * wind + 8 * follow)
+            turn("GripR", 25 * wind + 44 * hit, -29 * wind + 18 * hit)
+            turn("ArmL", -11 * wind - 5 * hit)
             turn("ForearmL", -8 * wind)
-            turn("GripR", 5 * hit, -6 * wind + 5 * follow)
-        elif role == "knight":  # Reach out as the leap lands.
-            twist, lean = 15, 14
-            turn("ArmR", -11 * drive, -9 * wind, 7 * hit)
-            turn("ForearmR", 13 * hit - 7 * wind)
-            turn("ArmL", 13 * drive, 10 * wind)
-            turn("GripR", 14 * hit - 5 * wind)
-        else:  # Short diagonal swipe with the shield held up.
-            twist, lean = -18, 15
-            turn("ArmL", -23 * hit + 6 * wind, 9 * wind - 7 * follow, -12 * drive)
-            turn("ForearmL", -13 * wind - 6 * hit, -6 * follow)
-            turn("ArmR", -10 * wind + 5 * hit, -4 * hit)
-            turn("GripL", -9 * wind + 8 * hit, -12 * follow, -8 * hit)
+        elif role == "knight":
+            twist, lean = 22, 16
+            turn("ArmR", 14 * wind - 32 * hit, 9 * wind, 9 * hit)
+            turn("ForearmR", 18 * hit - 9 * wind)
+            turn("ArmL", 21 * drive, -10 * wind)
+            turn("GripR", 66 * hit - 12 * wind)
+        else:
+            twist, lean = -26, 13
+            turn("ArmL", -38 * wind - 14 * hit, -22 * wind + 15 * hit, -24 * drive)
+            turn("ForearmL", -14 * wind - 8 * hit, 9 * follow)
+            turn("ArmR", -16 * wind - 9 * hit, 5 * hit)
+            turn("GripL", -14 * wind + 28 * hit, -23 * wind + 18 * hit, -12 * hit)
         turn("Chest", lean * drive, -4 * drive, twist * drive)
         turn("Head", -lean * 0.5 * drive + 3 * follow, 2 * drive, -twist * 0.62 * drive)
         turn("ThighR", -9 * wind - 10 * hit)
@@ -440,7 +451,7 @@ def pose(skeleton, role, action, t):
     hip.location = hip.bone.matrix_local.to_quaternion().inverted() @ Vector((0, 0, -drop))
 
 
-CLIPS = {"Idle": 168, "Stride": 16, "Attack": 40, "Defeat": 12}
+CLIPS = {"Idle": 126, "Stride": 16, "Attack": 40, "Defeat": 12}
 
 
 def bake(role, source):

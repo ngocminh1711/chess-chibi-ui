@@ -13,10 +13,12 @@ namespace ChibiRealms.App
         private readonly Quaternion attackerHome, defenderHome;
         private readonly float started, duration;
         private readonly bool reduced;
+        private readonly char role;
         private readonly LineRenderer ripple;
         private readonly Material glow;
         private readonly bool chess, spell, queen;
-        private readonly LineRenderer trail, core;
+        private readonly LineRenderer trail, core, leftCharge, rightCharge;
+        private readonly Transform leftHand, rightHand;
         public int Destination { get; }
 
         public BoardCaptureAnimation(Transform parent, int destination, CaptureMoment moment,
@@ -29,14 +31,14 @@ namespace ChibiRealms.App
             this.victim = victim;
             reduced = mode == CaptureEffectsMode.Reduced;
             chess = !moment.Eastern;
-            char role = char.ToUpperInvariant(moment.Attacker);
+            role = char.ToUpperInvariant(moment.Attacker);
             queen = role == 'Q';
             spell = chess && (queen || role == 'B');
             attackerHome = BoardSceneRenderer.SideFacing(moment.Attacker, flipped);
             defenderHome = BoardSceneRenderer.SideFacing(moment.Defender, flipped);
             attackStyle = Resolve(catalog, moment.Eastern, moment.Attacker, moment.AttackerCosmeticId);
             defendStyle = Resolve(catalog, moment.Eastern, moment.Defender, moment.DefenderCosmeticId);
-            duration = reduced ? .2f : spell ? 1.38f + .035f * Vector3.Distance(from, to) : chess ? Mathf.Clamp(attackStyle.duration, .95f, 1.35f)
+            duration = reduced ? .2f : spell ? 1.60f + .035f * Vector3.Distance(from, to) : chess ? Mathf.Clamp(attackStyle.duration, 1.30f, 1.45f)
                 : Mathf.Clamp(attackStyle.duration * .65f, .35f, .9f);
             started = Time.unscaledTime;
             root = new GameObject("Board capture");
@@ -53,6 +55,19 @@ namespace ChibiRealms.App
                 glow = new Material(shader);
                 if (spell)
                 {
+                    if (queen && attackerRig != null)
+                    {
+                        foreach (var joint in attackerRig.GetComponentsInChildren<Transform>(true))
+                        {
+                            if (joint.name == "GripL") leftHand = joint;
+                            if (joint.name == "GripR") rightHand = joint;
+                        }
+                        if (leftHand != null && rightHand != null)
+                        {
+                            leftCharge = Ribbon("Left palm", 10, attackStyle.color, .085f);
+                            rightCharge = Ribbon("Right palm", 10, attackStyle.color, .085f);
+                        }
+                    }
                     trail = Ribbon("Spell trail", 18, attackStyle.color, .18f);
                     core = Ribbon("Spell core", 18, Color.white, .075f);
                 }
@@ -93,7 +108,8 @@ namespace ChibiRealms.App
             {
                 // Anticipation, approach, contact, then occupy the vacated square.
                 float windup = Mathf.Pow(Mathf.Sin(Mathf.Clamp01(t/.32f)*Mathf.PI),2);
-                travel = Mathf.SmoothStep(0,1,(t-.18f)/.37f);
+                float launch = role == 'R' ? .31f : role == 'N' ? .15f : .22f;
+                travel = Mathf.SmoothStep(0, 1, (t - launch) / (.55f - launch));
                 float settle = Mathf.SmoothStep(0,1,(t-.72f)/.28f);
                 direction = (victim-from).normalized;
                 // Stage vertical approaches slightly to one side so large heads do not
@@ -111,6 +127,7 @@ namespace ChibiRealms.App
                 Vector3 contact = victim - direction * gap;
                 position = Vector3.Lerp(Vector3.Lerp(from,contact,travel) - direction * (.16f*windup),to,settle);
                 arc = Mathf.Sin(travel*Mathf.PI);
+                if (role == 'R') position -= direction * (.12f * windup);
                 if (attackStyle.motion == CaptureMotion.Zigzag) position += side * (.31f*arc);
                 if (attackStyle.motion == CaptureMotion.Spin) position -= side * (.23f*arc);
                 impact = Mathf.Clamp01((t-.55f)/.40f);
@@ -184,9 +201,24 @@ namespace ChibiRealms.App
             return line;
         }
 
+        private void Charge(LineRenderer line, Transform hand, Vector3 origin, float phase)
+        {
+            line.enabled = phase < 1;
+            if (!line.enabled) return;
+            Vector3 start = root.transform.InverseTransformPoint(hand.position);
+            float strength = Mathf.SmoothStep(0, 1, phase * 3) * (1 - Mathf.SmoothStep(0, 1, (phase - .8f) * 5));
+            line.widthMultiplier = strength;
+            for (int i = 0; i < line.positionCount; i++)
+            {
+                float u = i / (line.positionCount - 1f);
+                line.SetPosition(i, Vector3.Lerp(start, origin, u) +
+                    Vector3.up * (.12f * Mathf.Sin(u * Mathf.PI)));
+            }
+        }
+
         private bool TickSpell(float t)
         {
-            const float release = .24f, hit = .48f, gone = .68f, depart = .70f;
+            const float release = .32f, hit = .54f, gone = .72f, depart = .74f;
             float impact = Mathf.InverseLerp(hit, gone, t);
             float step = Mathf.InverseLerp(depart, 1, t);
             float travel = Mathf.SmoothStep(0, 1, step);
@@ -225,6 +257,11 @@ namespace ChibiRealms.App
             float flight = Mathf.InverseLerp(release, hit, t);
             trail.enabled = core.enabled = t < hit;
             Vector3 origin = from + aim * .38f + Vector3.up * .84f;
+            if (leftCharge != null)
+            {
+                Charge(leftCharge, leftHand, origin, t / release);
+                Charge(rightCharge, rightHand, origin, t / release);
+            }
             Vector3 end = victim + Vector3.up * .57f;
             Vector3 side = Vector3.Cross(Vector3.up, aim);
             for (int i = 0; i < trail.positionCount && t < hit; i++)
