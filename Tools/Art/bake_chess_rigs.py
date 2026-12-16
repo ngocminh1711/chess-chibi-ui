@@ -2,6 +2,7 @@
 
 from pathlib import Path
 from math import sin, cos, pi, radians
+import os
 
 import bpy
 import numpy as np
@@ -11,7 +12,9 @@ from scipy.sparse.linalg import spsolve
 from scipy.sparse.csgraph import connected_components
 
 SOURCE = Path(__file__).resolve().parents[2] / "Assets/_Project/Resources/Models/Tripo"
-OUTPUT = SOURCE / "Rigged"
+OUTPUT = Path(os.environ.get("CHIBI_RIG_OUTPUT", SOURCE / "Rigged"))
+MOBILE_TRIANGLES = {"pawn": 3500, "rook": 5500, "bishop": 5500,
+                    "knight": 5500, "king": 7500, "queen": 7500}
 # Orthographic landmarks (right, back, down), 252 units from crown to sole.
 # Neck, pelvis, staff-side shoulder/elbow/grip, opposite shoulder/elbow/grip,
 # hip half-width, ankle half-width. Knight is a biped with an equine head.
@@ -444,6 +447,18 @@ def bake(role, source):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.fbx(filepath=str(source), use_anim=False)
     (obj,) = bpy.context.selected_objects
+    if os.environ.get("CHIBI_MOBILE_RIG") == "1":
+        obj.data.calc_loop_triangles()
+        count = len(obj.data.loop_triangles)
+        target = MOBILE_TRIANGLES[role]
+        if count > target:
+            modifier = obj.modifiers.new("Mobile simplification", "DECIMATE")
+            modifier.ratio = target / count
+            modifier.use_collapse_triangulate = True
+            bpy.context.view_layer.objects.active = obj
+            bpy.ops.object.modifier_apply(modifier=modifier.name)
+        obj.data.calc_loop_triangles()
+        print(f"Mobile {role}: {count} -> {len(obj.data.loop_triangles)} triangles", flush=True)
     skeleton = rig(role, obj)
     scene = bpy.context.scene
     scene.render.fps = 30

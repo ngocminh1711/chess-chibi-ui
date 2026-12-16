@@ -10,9 +10,6 @@ namespace ChibiRealms.Presentation.Combat
         private static readonly Dictionary<char, string> Xiangqi = Names("KRHEACS",
             new[] { "general", "chariot", "horse", "elephant", "advisor", "cannon", "soldier" }, "xiangqi-", "red-");
         private static readonly Dictionary<string, GameObject> Cache = new Dictionary<string, GameObject>();
-        private const string WhiteKingPath = "Models/TripoSR/chess-white-king/";
-        private static Material whiteKingMaterial;
-        private static GameObject whiteKingModel;
         private const string TripoKingPath = "Models/Tripo/chess-white-king/";
         private const string BlackCannonPath = "Models/Tripo/xiangqi-black-cannon/";
         private static Material blackCannonMaterial;
@@ -40,7 +37,12 @@ namespace ChibiRealms.Presentation.Combat
                     string role = name.Substring(name.LastIndexOf('-') + 1);
                     string path = role == "king" ? TripoKingPath + role : "Models/Tripo/" + role;
                     string prefix = role == "king" ? TripoKingPath + "king_character_3d_model_" : path + "-";
-                    var color = Resources.Load<Texture2D>(prefix + (role == "king" ? "basecolor" : "color"));
+                    // Both sets use the same UV layout and rig. Tint only the fallback.
+                    bool black = char.IsLower(piece);
+                    var color = black ? Resources.Load<Texture2D>("Models/Tripo/black-" + role + "-color") : null;
+                    bool tintFallback = black && color == null;
+                    if (color == null)
+                        color = Resources.Load<Texture2D>(prefix + (role == "king" ? "basecolor" : "color"));
                     if (color != null)
                     {
                         prefab = Resources.Load<GameObject>("Models/Tripo/Rigged/" + role);
@@ -48,17 +50,11 @@ namespace ChibiRealms.Presentation.Combat
                             prefab.GetComponentInChildren<SkinnedMeshRenderer>() == null)
                             prefab = Resources.Load<GameObject>(path);
                         if (prefab != null)
-                            ChessMaterials[piece] = RoyalMaterial(prefix, color, char.IsUpper(piece));
+                            ChessMaterials[piece] = RoyalMaterial(prefix, color, tintFallback);
                     }
                 }
                 if (eastern && piece == 'c')
                     prefab = Resources.Load<GameObject>(BlackCannonPath + "cannon");
-                if (!eastern && piece == 'K' && prefab == null)
-                {
-                    whiteKingMaterial = Resources.Load<Material>(WhiteKingPath + "king-white");
-                    if (whiteKingMaterial != null)
-                        prefab = whiteKingModel = Resources.Load<GameObject>(WhiteKingPath + "mesh");
-                }
                 if (prefab == null) prefab = Resources.Load<GameObject>("Models/" + name);
                 Cache[name] = prefab;
             }
@@ -74,19 +70,14 @@ namespace ChibiRealms.Presentation.Combat
             if (eastern && piece == 'c' && prefab.name == "cannon")
                 return CreateBlackCannon(prefab, parent);
             var instance = Object.Instantiate(prefab, parent);
-            if (!eastern && piece == 'K' && whiteKingMaterial != null && prefab == whiteKingModel)
-            {
-                foreach (var renderer in instance.GetComponentsInChildren<Renderer>(true))
-                    renderer.sharedMaterial = whiteKingMaterial;
-            }
             return instance;
         }
 
-        private static Material RoyalMaterial(string prefix, Texture2D color, bool white)
+        private static Material RoyalMaterial(string prefix, Texture2D color, bool tintFallback)
         {
             var shader = Resources.Load<Shader>("Models/Tripo/Royal");
             var mat = new Material(shader != null && shader.isSupported ? shader : Shader.Find("Standard")) {
-                mainTexture = color, color = white ? Color.white : new Color(.52f,.64f,.91f)
+                mainTexture = color, color = tintFallback ? new Color(.52f,.64f,.91f) : Color.white
             };
             if (mat.HasProperty("_DetailNormal"))
             {

@@ -27,6 +27,18 @@ public static class MobileBuild
         AssetDatabase.SaveAssets();
     }
     public static void Android() => Build(BuildTarget.Android, "Builds/Android/ChibiRealms.apk");
+    public static void AndroidRelease()
+    {
+        MobileAssetSettings.Apply();
+        Prepare();
+        PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Android, ManagedStrippingLevel.Medium);
+        EditorUserBuildSettings.buildAppBundle = false;
+        var report = BuildPipeline.BuildPlayer(new[] { Scene }, "Builds/Android/ChibiRealms-Release.apk",
+            BuildTarget.Android, BuildOptions.CompressWithLz4HC);
+        if (report.summary.result != BuildResult.Succeeded)
+            throw new Exception(report.summary.result.ToString());
+        Debug.Log($"Android Release size: {report.summary.totalSize} bytes");
+    }
     public static void IOS() => Build(BuildTarget.iOS, "Builds/iOS");
     static void Build(BuildTarget target, string path)
     {

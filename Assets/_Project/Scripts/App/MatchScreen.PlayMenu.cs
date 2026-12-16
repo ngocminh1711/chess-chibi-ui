@@ -7,7 +7,7 @@ public sealed partial class MatchScreen
 {
     private Texture2D cards, hall;
     private GUIStyle lettering, field;
-    private enum Panel { None, Settings, Games, Ranked, Resign }
+    private enum Panel { None, Settings, Games, Ranked, Resign, Difficulty }
     private Panel panel;
     private static readonly Color Gold = new Color32(239, 170, 67, 255);
     private static readonly Color Cream = new Color32(255, 236, 177, 255);
@@ -162,9 +162,8 @@ public sealed partial class MatchScreen
         if (ArtButton(new Rect(94,530,350,146),new Rect(21,639,560,241),
             new Rect(246,579,179,58),"ĐẤU VỚI MÁY",26))
         {
-            computer = true;
-            NewBoard();
-            SaveOffline();
+            if (!eastern) panel = Panel.Difficulty;
+            else StartComputer();
         }
         if (ArtButton(new Rect(465,530,350,146),new Rect(582,639,571,241),
             new Rect(655,564,141,88),"PHÒNG\nTHƯỜNG",26)) EnterOnline();
@@ -173,14 +172,35 @@ public sealed partial class MatchScreen
         if (status.Length > 0) Caption(new Rect(80,676,1120,42),status,18,Cream);
     }
 
+    private void StartComputer()
+    {
+        panel = Panel.None;
+        computer = true;
+        NewBoard();
+        SaveOffline();
+    }
+
     private void DrawPanel()
     {
         Fill(new Rect(0,0,1280,720),new Color(0,.02f,.08f,.79f));
         Frame(new Rect(290,119,700,482),Ink);
-        var title = panel == Panel.Games ? "TÙY CHỌN VÁN ĐẤU" : panel == Panel.Settings ? "CÀI ĐẶT" :
+        var title = panel == Panel.Difficulty ? "CHỌN ĐỘ KHÓ" :
+            panel == Panel.Games ? "TÙY CHỌN VÁN ĐẤU" : panel == Panel.Settings ? "CÀI ĐẶT" :
             panel == Panel.Resign ? "ĐẦU HÀNG?" : "XẾP HẠNG";
         Caption(new Rect(300,144,680,65),title,32,Cream);
-        if (panel == Panel.Settings)
+        if (panel == Panel.Difficulty)
+        {
+            string[] labels = { "Dễ", "Khó", "Siêu khó" };
+            int[] skills = { 3, 12, 20 };
+            for (int i = 0; i < labels.Length; i++)
+                if (Button(new Rect(340,220+i*87,600,72),labels[i],Blue))
+                {
+                    engineSkill = skills[i];
+                    StartComputer();
+                    return;
+                }
+        }
+        else if (panel == Panel.Settings)
         {
             Caption(new Rect(330,215,620,40),"Địa chỉ máy chủ",21,Cream);
             Fill(new Rect(334,260,612,62),Blue,8);

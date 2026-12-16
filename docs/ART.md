@@ -8,7 +8,7 @@ Mesh và vật liệu dự phòng có thể chỉnh sửa trong `Assets/_Project
 
 ## Vua cờ vua
 
-Vua hai phe dùng chung rig và bộ texture trong `Resources/Models/Tripo/chess-white-king/`. Phe đen dùng vật liệu tông xanh đậm như các quân khác. Khi thiếu rig, dùng `king.fbx` tĩnh. Vua trắng còn có bản TripoSR dự phòng.
+Vua hai phe dùng chung rig. Vua trắng dùng màu gốc trong `Resources/Models/Tripo/chess-white-king/`. Vua đen dùng `Tripo/black-king-color.jpg`. Khi thiếu rig, dùng `king.fbx` tĩnh. Bản TripoSR gốc được lưu tại `ArtSource/TripoSR` để tham khảo.
 
 ## Pháo đen cờ tướng
 
@@ -16,7 +16,11 @@ Pháo đen dùng prefab nhẹ tại `Resources/Models/xiangqi-black-cannon.prefa
 
 ## Mã, Tốt, Hậu, Xe và Tượng cờ vua
 
-Trong `Resources/Models/Tripo/`, mỗi cặp `knight`, `pawn`, `queen`, `rook`, `bishop` gồm một FBX và ảnh `-color.jpg` 1024 × 1024. Hai bên dùng chung hình học. Phe đen dùng vật liệu xanh đậm. Tốt có rig dùng hệ số 1,16 trước khi áp dụng tỷ lệ bàn để hạn chế che hàng sau. Thiếu model hoặc ảnh thì dùng prefab gốc.
+Trong `Resources/Models/Tripo/`, quân trắng dùng `<role>-color.jpg`. Tốt có rig dùng hệ số 1,16 trước khi áp dụng tỷ lệ bàn để hạn chế che hàng sau.
+
+## Bộ quân đen cờ vua
+
+Sáu ảnh `black-<role>-color.jpg` 1024 × 1024 lấy từ bộ Tripo `chess dark`. Tên nguồn `princess` ứng với `queen`, `cook castle` ứng với `rook`. Các mẫu có cùng bố trí UV và bản đồ pháp tuyến với bộ trắng nên dùng chung mesh đã gắn xương, clip, normal, metallic và roughness theo loại quân. Chỉ khi thiếu ảnh màu đen, trình nạp mới phủ xanh lên ảnh trắng. Khi thay bộ có UV khác cần nhập mesh và rig tương ứng.
 
 ## Camera và xem quân cờ vua
 
@@ -71,3 +75,12 @@ uv run --no-project --python 3.11 --with bpy==4.3.0 --with 'numpy<2' --with scip
 ```
 
 Điểm khớp trong `LANDMARKS` đo theo hình chiếu trước và bên với chiều cao 252 đơn vị. Khi thay mesh cần căn lại khớp và vùng giữ phụ kiện. Mã là nhân vật hai chân đầu ngựa. Váy Hậu che chân nên phần váy chuyển động theo hông. Kiểm tra góc nghiêng ở tư thế lấy đà, chạm đòn và khuỵu, đặc biệt tại cổ, tóc, sách, trượng và khiên.
+# Tối ưu tài nguyên mobile
+
+Sáu quân cờ vua dùng lưới đã giảm từ khoảng 8.600–9.800 tam giác xuống 3.500 cho Tốt, 5.500 cho Mã, Tượng, Xe và 7.500 cho Vua, Hậu. Bộ xương và bốn nhóm hoạt ảnh được tạo lại sau khi giảm lưới để giữ trọng số biến dạng. Hai màu dùng chung mô hình và rig, với texture màu riêng.
+
+Script `Tools/Art/bake_chess_rigs.py` hỗ trợ tái tạo bằng Blender 4.3 hoặc Python có `bpy`, NumPy và SciPy. Đặt `CHIBI_MOBILE_RIG=1` để giảm lưới và `CHIBI_RIG_OUTPUT` để xuất vào thư mục riêng trước khi thay asset. Giữ file `.meta` khi thay FBX để giữ GUID.
+
+Unity dùng nén mesh Low và nén hoạt ảnh Optimal. Texture mobile của nhân vật giới hạn 1024 px với ASTC 6×6. Artwork dùng tối đa 2048 px với ASTC 4×4. Chạy **Chibi Realms → Apply mobile asset settings** để áp dụng và xem số tam giác trong log.
+
+Bàn cờ tiếp tục dùng vật liệu và hình khối tái sử dụng cho phần trang trí. Ảnh nền bàn cờ vua giữ thiết kế chiến trường hiện có. Hoạt ảnh tấn công vẫn được tạo riêng theo vai trò. Cờ tướng chưa được giảm lưới theo quy trình này.

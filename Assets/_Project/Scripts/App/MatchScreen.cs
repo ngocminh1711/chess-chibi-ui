@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Collections.Generic;
 using ChibiRealms.Domain;
 using ChibiRealms.Infrastructure;
@@ -32,6 +33,7 @@ public sealed partial class MatchScreen : MonoBehaviour
     private void SaveOffline()
     {
         PlayerPrefs.SetString(SaveKey, new JObject { ["eastern"] = eastern, ["computer"] = computer,
+                                                     ["engineSkill"] = engineSkill,
                                                      ["moves"] = JArray.FromObject(moves) }
                                            .ToString());
         PlayerPrefs.Save();
@@ -43,6 +45,7 @@ public sealed partial class MatchScreen : MonoBehaviour
             var saved = JObject.Parse(PlayerPrefs.GetString(SaveKey));
             eastern = (bool)saved["eastern"];
             computer = (bool)saved["computer"];
+            engineSkill = (int?)saved["engineSkill"] ?? 10;
             NewBoard();
             foreach (var m in saved["moves"].ToObject<List<Move>>())
             {
@@ -60,6 +63,10 @@ public sealed partial class MatchScreen : MonoBehaviour
     }
     private readonly HashSet<int> targets=new HashSet<int>();
     private readonly System.Random random = new System.Random();
+    private Task<Move?> engineTurn;
+    private Board engineBoard;
+    private int engineSequence;
+    private int engineSkill = 10;
     private BoardSceneRenderer boardScene;
     private CaptureEffectsMode effectsMode = CaptureEffectsMode.Full;
     private void Awake()
@@ -212,6 +219,29 @@ public sealed partial class MatchScreen : MonoBehaviour
         if (computer && !board.First && board.Outcome == null && Time.unscaledTime >= think &&
             boardScene?.IsMovePlaying != true)
         {
+            if (!board.Eastern)
+            {
+                if (engineTurn == null)
+                {
+                    var history = moves.ToArray();
+                    int skill = engineSkill;
+                    engineBoard = board;
+                    engineSequence = seq;
+                    engineTurn = Task.Run(() => StockfishOpponent.Choose(history, skill, 700));
+                    return;
+                }
+                if (!engineTurn.IsCompleted) return;
+                Move? choice = engineTurn.Status == TaskStatus.RanToCompletion ? engineTurn.Result : null;
+                bool current = ReferenceEquals(engineBoard, board) && engineSequence == seq;
+                engineTurn = null;
+                if (!current) return;
+                if (choice.HasValue && board.Legal(choice.Value))
+                {
+                    Submit(choice.Value);
+                    return;
+                }
+                status = "Stockfish không khả dụng. Máy đang dùng nước đi ngẫu nhiên.";
+            }
             var legal = board.Moves().ToList();
             if (legal.Count > 0)
                 Submit(legal[random.Next(legal.Count)]);
